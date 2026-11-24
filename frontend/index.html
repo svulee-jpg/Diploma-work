@@ -204,7 +204,9 @@ function showProfile() {
   $("pbonus").textContent = customer.bonus;
   const f = customer.favorite_drink;
   $("pfav").textContent = f ? `${f.name} (в ${Math.round(f.share*100)}% визитов)` : "нет данных";
-  $("pprefs").innerHTML = customer.prefs.map(p => `<span class="tag">${p}</span>`).join("");
+  const DIETL = {milk:"молоко и лактоза", gluten:"глютен", nuts:"орехи", eggs:"яйца", vegan:"веганское питание"};
+  $("pprefs").innerHTML = (customer.diet || []).map(t => `<span class="tag" style="background:#fde4e1;color:#a2261d">⚠ без: ${DIETL[t] || t}</span>`).join("")
+    + customer.prefs.map(p => `<span class="tag">${p}</span>`).join("");
   redeemUI();
 }
 

@@ -46,6 +46,13 @@
   .tile.usual { border-color:var(--accent); background:#fbefd7; }
   .tile b { font-size:19px; } .tile .why { font-size:13px; color:var(--accent); font-weight:600; }
   .tile .pr { font-size:19px; font-weight:700; } .tile s { color:var(--mute); font-weight:400; font-size:15px; margin-right:6px; }
+  .tile.blocked { cursor:not-allowed; background:#e4d8c2; border-style:dashed; box-shadow:none; }
+  .tile.blocked b, .tile.blocked .pr { opacity:.55; }
+  .tile .warn { font-size:13px; color:#a2261d; font-weight:600; }
+  .tile .swap { font-size:13px; color:var(--ok); font-weight:600; }
+  .diets { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:8px 0 2px; }
+  .diets label { background:var(--soft); border-radius:999px; padding:6px 14px; font-size:15px; cursor:pointer; }
+  .diets input { margin-right:6px; }
   .badge { position:absolute; top:-9px; right:12px; background:var(--accent); color:#fff; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:700; }
   .tabs { display:flex; gap:8px; margin:14px 0 8px; } .tabs button { background:rgba(255,248,234,.92); color:var(--ink); } .tabs button.on { background:var(--brand); color:var(--cream); }
 
@@ -140,6 +147,7 @@ async function api(path, body) {
 }
 const demo = () => ({date: $("dDate").value || null, hour: $("dHour").value ? +$("dHour").value : null});
 const prod = id => st.products.find(p => p.id === id);
+const DIET = {milk:"молоко и лактоза", gluten:"глютен", nuts:"орехи", eggs:"яйца", vegan:"веганское питание"};
 
 /* ---------- экраны ---------- */
 function show(name) { st.screen = name; $("idle").classList.toggle("hidden", name !== "idle"); $("main").classList.toggle("hidden", name !== "main"); }
@@ -161,7 +169,7 @@ async function startSession(customer) {
 async function refresh() {
   const d = demo();
   const [m, s] = await Promise.all([
-    api(`/api/kiosk/menu?${new URLSearchParams(Object.fromEntries(Object.entries(d).filter(([,v]) => v !== null)))}`),
+    api(`/api/kiosk/menu?${new URLSearchParams(Object.fromEntries(Object.entries({...d, customer_id: st.customer?.id ?? null}).filter(([,v]) => v !== null)))}`),
     api("/api/kiosk/suggest", {customer_id: st.customer?.id ?? null, ...d})]);
   st.products = m.products; st.ctx = m.context; st.sugg = s;
   renderHero(); renderSugg(); renderMenu(); renderCart();
@@ -172,6 +180,7 @@ function renderHero() {
   const chips = [`${c.weekday_ru}`, c.daypart_ru, c.season_ru];
   if (c.holiday) chips.push("🎉 " + c.holiday.name);
   if (st.customer) chips.push(`⭐ ${st.customer.bonus} бонусов`);
+  (st.customer?.diet || []).forEach(t => chips.push("🚫 без: " + (DIET[t] || t)));
   $("chips").innerHTML = chips.map(x => `<span class="chip">${x}</span>`).join("");
 }
 function priceHtml(p) { return (p.old_price ? `<s>${p.old_price}</s>` : "") + money(p.price); }
@@ -183,15 +192,17 @@ function renderSugg() {
 }
 function renderMenu() {
   $("tabD").className = st.tab === "drink" ? "on" : "ghost"; $("tabF").className = st.tab === "food" ? "on" : "ghost";
-  $("menu").innerHTML = st.products.filter(p => p.category === st.tab).map(p => `
-    <div class="tile" onclick="add(${p.id})">${p.badge ? `<span class="badge">${p.badge}</span>` : ""}
-      <b>${p.name}</b><div class="pr">${priceHtml(p)}</div></div>`).join("");
+  $("menu").innerHTML = st.products.filter(p => p.category === st.tab).map(p => {
+    const dt = p.diet || {status:"ok"}, blocked = dt.status === "blocked";
+    return `<div class="tile ${blocked ? "blocked" : ""}" onclick="add(${p.id})">${p.badge ? `<span class="badge">${p.badge}</span>` : ""}
+      <div><b>${p.name}</b>${blocked ? `<br><span class="warn">Не подходит: ${dt.conflicts.join(", ")}</span>` : ""}${dt.status === "swap" ? `<br><span class="swap">${dt.note}</span>` : ""}</div>
+      <div class="pr">${priceHtml(p)}</div></div>`; }).join("");
 }
 $("tabD").onclick = () => { st.tab = "drink"; renderMenu(); };
 $("tabF").onclick = () => { st.tab = "food"; renderMenu(); };
 
 /* ---------- корзина ---------- */
-function add(id) { st.cart[id] = (st.cart[id] || 0) + 1; renderCart(); }
+function add(id) { if (prod(id)?.diet?.status === "blocked") return; st.cart[id] = (st.cart[id] || 0) + 1; renderCart(); }
 function chg(id, d) { st.cart[id] = (st.cart[id] || 0) + d; if (st.cart[id] <= 0) delete st.cart[id]; renderCart(); }
 function sum() { return Object.entries(st.cart).reduce((s, [id, q]) => s + (prod(+id)?.price || 0) * q, 0); }
 function renderCart() {
@@ -267,12 +278,15 @@ function offerCard(scanId) {
 function registerForm(scanId) {
   modal(`<h2>Бонусная карта по лицу</h2>
     <input type="text" id="rn" placeholder="Ваше имя"><input type="text" id="rp" placeholder="Телефон, +7 7XX XXX XX XX">
+    <p style="margin:10px 0 0;font-size:15px">Есть аллергия или ограничения? (необязательно)</p>
+    <div class="diets">${Object.entries(DIET).map(([k, v]) => `<label><input type="checkbox" class="rd" value="${k}">${v}</label>`).join("")}</div>
     <label class="c"><input type="checkbox" id="rc"><span>Я согласна на обработку биометрических данных. Хранится только числовой вектор лица, не фотография. Согласие можно отозвать в любой момент, вектор будет удалён.</span></label>
     <p id="rerr" style="color:#a2261d;margin:6px 0 0"></p>
     <div class="btns"><button class="big" id="rok">Оформить</button><button class="big ghost" id="rno">Отмена</button></div>`);
   $("rno").onclick = reset;
   $("rok").onclick = async () => {
-    try { startSession(await api("/api/register", {scan_id: scanId, name: $("rn").value, phone: $("rp").value, consent: $("rc").checked})); }
+    try { startSession(await api("/api/register", {scan_id: scanId, name: $("rn").value, phone: $("rp").value, consent: $("rc").checked,
+                                   diet: [...document.querySelectorAll(".rd:checked")].map(x => x.value)})); }
     catch (e) { $("rerr").textContent = e.message; }
   };
 }

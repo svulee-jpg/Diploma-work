@@ -138,3 +138,56 @@ def test_dashboard_with_simulated_week_has_sane_numbers(client):
     assert d["ops"]["avg_wait_min"] > 0 and d["ops"]["avg_prep_min"] <= d["ops"]["avg_wait_min"]
     assert sum(h["orders"] for h in d["by_hour"]) == d["kpi"]["orders"]
     assert d["insights"] and all(i["level"] in ("ok", "info", "warn", "bad") for i in d["insights"])
+
+
+# ---------- диетические ограничения (фильтр аллергенов) ----------
+def _menu(client, cid=None):
+    q = f"?customer_id={cid}" if cid else ""
+    return {p["id"]: p for p in client.get(f"/api/kiosk/menu{q}").json()["products"]}
+
+
+def test_menu_marks_nut_allergy_and_milk_swap(client):
+    nuts = _menu(client, 7)          # гость 7: орехи
+    assert nuts[12]["diet"]["status"] == "blocked" and nuts[16]["diet"]["status"] == "blocked"
+    assert nuts[11]["diet"]["status"] == "ok"
+    milk = _menu(client, 6)          # гость 6: молоко
+    assert milk[4]["diet"]["status"] == "swap" and "овсяном" in milk[4]["diet"]["note"]
+    assert milk[13]["diet"]["status"] == "blocked"      # чизкейк: на растительное молоко не заменить
+    assert milk[1]["diet"]["status"] == "ok"
+    anon = _menu(client)
+    assert all(p["diet"]["status"] == "ok" for p in anon.values())
+
+
+def test_vegan_excludes_milk_and_eggs(client):
+    veg = _menu(client, 10)
+    assert veg[11]["diet"]["status"] == "blocked"       # круассан: молоко и яйца
+    assert veg[3]["diet"]["status"] == "swap"           # капучино можно на растительном
+    assert veg[2]["diet"]["status"] == "ok"             # американо
+
+
+def test_suggestions_never_include_blocked_items(client):
+    for cid in (6, 7, 8, 10, 11):
+        diet = client.post("/api/simulate-scan", json={"customer_id": cid}).json()["customer"]["diet"]
+        assert diet
+        prods = _menu(client, cid)
+        sug = client.post("/api/kiosk/suggest", json={"customer_id": cid}).json()["drinks"]
+        assert sug and all(prods[d["product_id"]]["diet"]["status"] != "blocked" for d in sug)
+        recs = client.post("/api/recommend", json={"customer_id": cid, "hour": 9}).json()["recommendations"]
+        assert all(prods[r["product_id"]]["diet"]["status"] == "ok" for r in recs)
+
+
+def test_checkout_refuses_blocked_item_for_guest_with_allergy(client):
+    r = client.post("/api/checkout", json={"customer_id": 7, "items": [{"product_id": 12}]})
+    assert r.status_code == 409 and "орехи" in r.json()["detail"]
+    ok = client.post("/api/checkout", json={"customer_id": 7, "items": [{"product_id": 2}]})
+    assert ok.status_code == 200
+
+
+def test_register_with_diet_and_update(client):
+    scan = client.post("/api/simulate-scan", json={}).json()
+    c = client.post("/api/register", json={"scan_id": scan["scan_id"], "name": "Аллергик", "phone": "+77003334455",
+                                            "consent": True, "diet": ["gluten", "gluten", "bogus"]}).json()
+    assert c["diet"] == ["gluten"]       # дубликаты и неизвестные теги отброшены
+    upd = client.put(f"/api/customers/{c['id']}/diet", json={"diet": ["nuts", "milk"]}).json()
+    assert upd["diet"] == ["milk", "nuts"]
+    assert client.put("/api/customers/99999/diet", json={"diet": []}).status_code == 404

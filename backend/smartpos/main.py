@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from . import collect
 from . import context as ctxmod
+from . import diet as dietmod
 from .db import DB_PATH, connect
 from .faces import FaceIndex, SimulatedEngine, make_engine
 from .recommender import Order, Recommender, daypart, load_orders
@@ -98,6 +99,14 @@ def _products(con) -> dict[int, dict]:
     return {r["id"]: dict(r) for r in con.execute("SELECT * FROM products")}
 
 
+def _diet(con, cid: int | None) -> list[str]:
+    """Диетические ограничения гостя (пусто для анонима)."""
+    if not cid:
+        return []
+    row = con.execute("SELECT diet FROM customers WHERE id=?", (cid,)).fetchone()
+    return json.loads(row["diet"]) if row and row["diet"] else []
+
+
 def _history(con, cid: int) -> list[Order]:
     return [o for o in load_orders(con) if o.customer_id == cid]
 
@@ -115,7 +124,7 @@ def customer_view(con, cid: int) -> dict:
         fav = {"product_id": top, "name": prods[top]["name"], "share": drinks.count(top) / len(drinks)}
     return {
         "id": c["id"], "name": c["name"], "bonus": c["bonus"], "visits": len(hist),
-        "prefs": json.loads(c["prefs"]), "favorite_drink": fav,
+        "prefs": json.loads(c["prefs"]), "diet": json.loads(c["diet"] or "[]"), "favorite_drink": fav,
         "last_visit": hist[-1].ts.isoformat() if hist else None,
         "biometrics": bool(con.execute("SELECT 1 FROM embeddings WHERE customer_id=?", (cid,)).fetchone()),
     }
@@ -200,7 +209,9 @@ def recommend(body: RecRequest):
     if drink is None and hist:
         drinks = [o.drink for o in hist if o.drink]
         drink = max(set(drinks), key=drinks.count) if drinks else None
-    recs = S.rec.recommend(hist, drink, hour, prods, now)
+    diet = _diet(con, body.customer_id)
+    recs = S.rec.recommend(hist, drink, hour, prods, now, top_k=len(prods))
+    recs = [r for r in recs if dietmod.check(prods[r["product_id"]], diet)["status"] == "ok"][:3]
     script = None
     if recs:
         top, name = recs[0], None
@@ -220,17 +231,18 @@ class KioskReq(BaseModel):
 
 
 @app.get("/api/kiosk/menu")
-def kiosk_menu(date: str | None = None, hour: int | None = None):
-    """Меню киоска с учётом сезона, времени суток и акций."""
+def kiosk_menu(date: str | None = None, hour: int | None = None, customer_id: int | None = None):
+    """Меню киоска с учётом сезона, времени суток, акций и диетических ограничений гостя."""
     con = connect()
     ctx = ctxmod.make_context(date, hour)
+    diet = _diet(con, customer_id)
     items = []
     for p in _products(con).values():
         if not ctxmod.in_season(p["id"], ctx) or (p["category"] == "food" and p["stock"] <= 0):
             continue
         items.append({"id": p["id"], "name": p["name"], "category": p["category"], "stock": p["stock"],
-                      **ctxmod.price_info(p, ctx)})
-    return {"context": ctx, "products": items}
+                      **ctxmod.price_info(p, ctx), "diet": dietmod.check(p, diet)})
+    return {"context": ctx, "diet": diet, "products": items}
 
 
 @app.post("/api/kiosk/suggest")
@@ -243,8 +255,17 @@ def kiosk_suggest(body: KioskReq):
     if body.customer_id:
         name = con.execute("SELECT name FROM customers WHERE id=?", (body.customer_id,)).fetchone()["name"]
         hist = _history(con, body.customer_id)
-    drinks = ctxmod.suggest_drinks(hist, ctx, _products(con), S.rec.p_drink)
-    return {"context": ctx, "greeting": ctxmod.greeting(name, ctx), "drinks": drinks}
+    prods = _products(con)
+    diet = _diet(con, body.customer_id)
+    drinks = []
+    for d in ctxmod.suggest_drinks(hist, ctx, prods, S.rec.p_drink, top_k=len(prods)):
+        chk = dietmod.check(prods[d["product_id"]], diet)
+        if chk["status"] == "blocked":
+            continue   # то, что гостю нельзя, не предлагаем вообще
+        if chk["status"] == "swap":
+            d["reason"] = f'{d["reason"]} · {chk["note"]}' if d["reason"] else chk["note"]
+        drinks.append(d)
+    return {"context": ctx, "greeting": ctxmod.greeting(name, ctx), "drinks": drinks[:3]}
 
 
 class Register(BaseModel):
@@ -252,6 +273,7 @@ class Register(BaseModel):
     name: str
     phone: str
     consent: bool
+    diet: list[str] = []   # необязательно: milk | gluten | nuts | eggs | vegan
 
 
 @app.post("/api/register")
@@ -263,13 +285,29 @@ def register(body: Register):
         raise HTTPException(404, "Снимок не найден или устарел: распознайте гостя заново")
     con = connect()
     cur = con.execute(
-        "INSERT INTO customers (name,phone,consent,bonus,prefs,created_at) VALUES (?,?,1,?,?,?)",
-        (body.name.strip(), body.phone.strip(), WELCOME_BONUS, "[]", datetime.now().isoformat()),
+        "INSERT INTO customers (name,phone,consent,bonus,prefs,diet,created_at) VALUES (?,?,1,?,?,?,?)",
+        (body.name.strip(), body.phone.strip(), WELCOME_BONUS, "[]",
+         json.dumps(dietmod.normalize(body.diet)), datetime.now().isoformat()),
     )
     con.execute("INSERT INTO embeddings VALUES (?,?)", (cur.lastrowid, vec.astype("float32").tobytes()))
     con.commit()
     S.index.rebuild(con)
     return customer_view(con, cur.lastrowid)
+
+
+class DietBody(BaseModel):
+    diet: list[str]
+
+
+@app.put("/api/customers/{cid}/diet")
+def set_diet(cid: int, body: DietBody):
+    """Гость меняет свои диетические ограничения (например, на экране профиля)."""
+    con = connect()
+    if not con.execute("SELECT 1 FROM customers WHERE id=?", (cid,)).fetchone():
+        raise HTTPException(404, "Гость не найден")
+    con.execute("UPDATE customers SET diet=? WHERE id=?", (json.dumps(dietmod.normalize(body.diet)), cid))
+    con.commit()
+    return customer_view(con, cid)
 
 
 @app.delete("/api/customers/{cid}/biometrics")
@@ -310,6 +348,12 @@ def checkout(body: Checkout):
         raise HTTPException(400, "Пустой заказ")
     con = connect()
     prods = _products(con)
+    if body.customer_id:   # последняя проверка на сервере: заказ с запрещённой гостю позицией не принимаем
+        diet = _diet(con, body.customer_id)
+        for it in body.items:
+            chk = dietmod.check(prods[it.product_id], diet)
+            if chk["status"] == "blocked":
+                raise HTTPException(409, f"«{prods[it.product_id]['name']}» не подходит гостю: {', '.join(chk['conflicts'])}")
     if body.apply_promos:
         ctx = ctxmod.make_context(body.date, body.hour)
         gross = sum(ctxmod.price_info(prods[i.product_id], ctx)["price"] * i.qty for i in body.items)
@@ -346,7 +390,7 @@ def _ticket(con, order_id: int, ts: str) -> int:
 
 def _active_orders(con) -> list[dict]:
     rows = con.execute(
-        "SELECT o.id, o.ts, o.total, o.status, o.source, o.customer_id, c.name AS cname, c.prefs "
+        "SELECT o.id, o.ts, o.total, o.status, o.source, o.customer_id, c.name AS cname, c.prefs, c.diet "
         "FROM orders o LEFT JOIN customers c ON c.id=o.customer_id "
         "WHERE o.status IN ('new','preparing','ready') ORDER BY o.ts").fetchall()
     items = defaultdict(list)
@@ -355,7 +399,9 @@ def _active_orders(con) -> list[dict]:
         items[r["order_id"]].append({"name": r["name"], "qty": r["qty"]})
     now = datetime.now()
     return [{"id": r["id"], "ticket": _ticket(con, r["id"], r["ts"]), "status": r["status"], "source": r["source"],
-             "customer": r["cname"], "prefs": json.loads(r["prefs"]) if r["prefs"] else [], "items": items[r["id"]],
+             "customer": r["cname"], "prefs": json.loads(r["prefs"]) if r["prefs"] else [],
+             "diet": [dietmod.DIET_LABELS[t] for t in json.loads(r["diet"] or "[]") if t in dietmod.DIET_LABELS],
+             "items": items[r["id"]],
              "total": r["total"], "ts": r["ts"],
              "waiting_min": round((now - datetime.fromisoformat(r["ts"])).total_seconds() / 60, 1)} for r in rows]
 

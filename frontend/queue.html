@@ -49,6 +49,7 @@ function card(o) {
     <div class="top"><div><span class="num">№${o.ticket}</span><span class="src ${o.source}">${o.source === "kiosk" ? "киоск" : "касса"}</span></div>
       <span class="wait">${o.waiting_min < 1 ? "только что" : Math.floor(o.waiting_min) + " мин"}</span></div>
     ${o.customer ? `<div class="who">${o.customer}</div>` : ""}
+    ${o.diet && o.diet.length ? `<div class="prefs">${o.diet.map(p => `<span style="background:#fde4e1;border-color:#a2261d;color:#a2261d">⚠ без: ${p}</span>`).join("")}</div>` : ""}
     ${o.prefs.length ? `<div class="prefs">${o.prefs.map(p => `<span>${p}</span>`).join("")}</div>` : ""}
     <ul>${o.items.map(i => `<li>${i.name}${i.qty > 1 ? " × " + i.qty : ""}</li>`).join("")}</ul>
     <button class="${o.status === "ready" ? "" : "go"}" onclick="move(${o.id},'${next}')">${label}</button></div>`;

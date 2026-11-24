@@ -98,6 +98,10 @@ def generate(n_customers: int = 40, days: int = 180, seed: int = 7) -> None:
             con.executemany("INSERT INTO order_items VALUES (?,?,1)", [(cur.lastrowid, p) for p in items])
             bonus += int(total * 0.05)
         con.execute("UPDATE customers SET bonus=? WHERE id=?", (bonus % 900 + 50 if i else 450, cid))
+    # диетические ограничения назначаем детерминированно (без генератора случайных чисел),
+    # чтобы не менять остальные синтетические данные и метрики; у гостей 1-3 ограничений нет: на них опираются тесты и демо-сценарии
+    for cid, tags in [(6, ["milk"]), (7, ["nuts"]), (8, ["gluten"]), (10, ["vegan"]), (11, ["eggs", "nuts"])]:
+        con.execute("UPDATE customers SET diet=? WHERE id=?", (json.dumps(tags), cid))
     con.commit()
     con.close()
 

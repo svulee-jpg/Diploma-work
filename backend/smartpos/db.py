@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS customers (
     consent    INTEGER NOT NULL DEFAULT 0,   -- согласие на обработку биометрии (opt-in)
     bonus      INTEGER NOT NULL DEFAULT 0,
     prefs      TEXT NOT NULL DEFAULT '[]',   -- JSON-список предпочтений («Без сахара»)
+    diet       TEXT NOT NULL DEFAULT '[]',   -- JSON-список ограничений (milk, gluten, nuts, eggs, vegan): фильтр меню
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS embeddings (      -- только обезличенные векторы, без фотографий
@@ -77,5 +78,8 @@ def connect() -> sqlite3.Connection:
                       ("started_at", "TEXT"), ("ready_at", "TEXT"), ("done_at", "TEXT")]:
         if name not in cols:
             con.execute(f"ALTER TABLE orders ADD COLUMN {name} {ddl}")
+    ccols = {r["name"] for r in con.execute("PRAGMA table_info(customers)")}
+    if "diet" not in ccols:   # миграция для БД, созданных до появления диетических ограничений
+        con.execute("ALTER TABLE customers ADD COLUMN diet TEXT NOT NULL DEFAULT '[]'")
     con.commit()
     return con
