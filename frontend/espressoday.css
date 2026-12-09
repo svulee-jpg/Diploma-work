@@ -1,0 +1,57 @@
+/* Тема Espresso Day для всех экранов прототипа. Правила: docs/DESIGN.md */
+@import url("https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap");
+
+:root {
+  --red:#EA3322; --red-press:#C92A1B; --red-soft:#FDECEA;
+  --ink:#141414; --mute:#6B6B72; --bg:#F5F5F7; --card:#FFFFFF; --soft:#EDEDF1; --line:#E3E3E8;
+  --ok:#1E8A4C; --ok-soft:#E3F4EA; --warn:#B4531A; --warn-soft:#FDEBDD; --bad:#B3261E; --bad-soft:#FBE4E1;
+  --yellow:#FFF705; --cold:#DCEBFA; --cold-ink:#1E5A8C;
+  --r-sm:8px; --r-md:12px; --r-lg:18px; --r-xl:24px;
+  --shadow:0 1px 2px rgba(20,20,20,.04), 0 8px 24px rgba(20,20,20,.07);
+  --font:"Onest", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { margin:0; font-family:var(--font); color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased; }
+:focus-visible { outline:3px solid color-mix(in srgb, var(--red) 45%, #fff); outline-offset:2px; }
+
+/* шапка и логотип */
+.ed-header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:0 26px; height:68px;
+             background:#fff; border-bottom:1px solid var(--line); }
+.ed-header nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.ed-header nav a { color:var(--ink); text-decoration:none; font-weight:500; font-size:15px; padding:8px 12px; border-radius:999px; }
+.ed-header nav a:hover { background:var(--soft); }
+.ed-header nav a.on { background:var(--ink); color:#fff; }
+.ed-header .sub { color:var(--mute); font-size:14px; }
+.logo { display:inline-flex; align-items:center; font-weight:800; font-size:24px; letter-spacing:.02em; line-height:1; color:var(--ink); text-decoration:none; }
+.logo svg { height:1.55em; width:.95em; margin:0 .1em 0 .16em; fill:none; stroke:var(--red); stroke-width:3.6; stroke-linejoin:round; flex:none; }
+
+/* кнопки и поля */
+button { font:inherit; font-weight:700; border:0; cursor:pointer; border-radius:var(--r-md); background:var(--red); color:#fff; padding:11px 20px;
+         transition:background .15s, transform .12s var(--ease), box-shadow .15s; }
+button:hover:not(:disabled) { background:var(--red-press); }
+button:active:not(:disabled) { transform:scale(.97); }
+button:disabled { opacity:.4; cursor:not-allowed; }
+button.ghost { background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1.5px var(--line); }
+button.ghost:hover:not(:disabled) { background:var(--soft); }
+button.dark { background:var(--ink); } button.dark:hover:not(:disabled) { background:#000; }
+select, input[type=text] { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+select:focus, input[type=text]:focus { outline:2px solid var(--red); border-color:transparent; }
+
+/* карточки, теги, статусы */
+.card { background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); padding:18px; box-shadow:var(--shadow); }
+.tag { display:inline-block; font-size:12px; font-weight:500; color:var(--mute); background:var(--soft); border-radius:999px; padding:2px 10px; }
+.tag.cold { background:var(--cold); color:var(--cold-ink); }
+.pill { display:inline-block; font-weight:600; border-radius:999px; padding:3px 12px; background:var(--soft); }
+.pill.red { background:var(--red-soft); color:var(--red-press); }
+.pill.ok { background:var(--ok-soft); color:var(--ok); }
+.muted { color:var(--mute); } .hidden { display:none !important; }
+
+/* движение */
+@keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@keyframes fade { from { opacity:0; } to { opacity:1; } }
+.rise { animation:rise .42s var(--ease) both; animation-delay:calc(var(--i, 0) * 28ms); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; animation-delay:0s !important;
+                           transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}

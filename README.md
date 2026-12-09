@@ -30,8 +30,15 @@
 - `http://localhost:8000/dashboard`: дашборд управляющего (продажи, подсказки ИИ, операции, списания, рекомендации «что делать»).
   Для демо наполните данными: `python -m smartpos.simulate_day --days 7 --per-day 45`.
 
-## Демо по ссылке
-Публикация онлайн (Render, с паролем): [docs/DEPLOY.md](docs/DEPLOY.md).
+## Открыть прототип одним кликом
+
+| Где | Ссылка | Когда работает |
+|---|---|---|
+| **Онлайн-демо** (киоск) | [espresso-day-smartpos.onrender.com](https://espresso-day-smartpos.onrender.com/kiosk) | после первого запуска на Render (кнопка ниже); закрыто паролем, который задаёте вы |
+| Первый запуск на Render | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/svulee-jpg/Diploma-work) | один раз: войти через GitHub, задать пароль, подождать 5–10 минут |
+| Локально, с камерой | [localhost:8010/kiosk](http://localhost:8010/kiosk) | пока запущен сервер (см. «Запуск» ниже) |
+
+Онлайн-демо работает в режиме симуляции лиц на вымышленных данных (реальная камера только локально); бесплатный тариф Render засыпает, первое открытие после сна занимает около минуты. Подробности: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Запуск
 

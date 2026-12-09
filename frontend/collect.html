@@ -4,14 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Smart POS · съёмка добровольцев</title>
+<link rel="stylesheet" href="/static/espressoday.css?v=2">
 <style>
-  :root { --bg:#e6cdac; --card:#fff8ea; --ink:#1a1411; --mute:#6b5a4b; --brand:#100f0e; --accent:#8a553a; --sand:#b9926c;
-          --soft:#efdcbd; --cream:#f3e3c3; --ok:#2e7d4f; --warn:#c2571a; --bad:#a2261d; }
+  :root { --brand:#EA3322; --accent:#C92A1B; --sand:#C9C9D1; --cream:#fff; }
+  .hl { display:flex; align-items:center; gap:14px; } .hl b, .hl h1 { margin:0; font-size:17px; font-weight:600; color:var(--mute); }
   * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); min-height:100vh;
-         background:var(--bg) url(/static/leopard.jpg) center/cover fixed; }
-  header { background:var(--brand); color:var(--cream); padding:12px 24px; display:flex; justify-content:space-between; align-items:center; }
-  header b { font-size:20px; } header a { color:var(--cream); opacity:.85; text-decoration:none; }
+  body { margin:0; font:16px/1.45 var(--font); color:var(--ink); min-height:100vh;
+         background:var(--bg); }
   main { display:grid; grid-template-columns:minmax(300px,1.1fr) minmax(280px,1fr); gap:18px; padding:20px 22px 30px; max-width:1100px; margin:auto; }
   @media (max-width:850px){ main { grid-template-columns:1fr; } }
   .card { background:var(--card); border-radius:16px; padding:16px 18px; box-shadow:0 3px 10px rgba(16,15,14,.22); margin-bottom:14px; }
@@ -26,7 +25,7 @@
   .video { position:relative; background:#000; border-radius:14px; overflow:hidden; aspect-ratio:4/3; }
   video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
   #count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:120px; font-weight:800; color:#fff; text-shadow:0 2px 12px #000; }
-  .cond { display:flex; gap:10px; align-items:center; padding:9px 10px; border-radius:10px; margin-bottom:6px; background:#fbefd7; border:2px solid transparent; }
+  .cond { display:flex; gap:10px; align-items:center; padding:9px 10px; border-radius:10px; margin-bottom:6px; background:#F5F5F7; border:2px solid transparent; }
   .cond.cur { border-color:var(--accent); background:#fff; } .cond.done { opacity:.6; }
   .cond .n { margin-left:auto; font-weight:700; white-space:nowrap; } .cond.done .n { color:var(--ok); }
   .msg { min-height:24px; font-weight:600; margin:8px 0; } .msg.ok { color:var(--ok); } .msg.warn { color:var(--warn); } .msg.bad { color:var(--bad); }
@@ -34,7 +33,7 @@
 </style>
 </head>
 <body>
-<header><b>📷 Съёмка добровольцев (оценка FAR/FRR)</b><a href="/dashboard">← к дашборду</a></header>
+<header class="ed-header"><div class="hl"><span class="logo" role="img" aria-label="Espresso Day"><span>ESPRESS</span><svg viewBox="0 0 30 48" aria-hidden="true"><circle cx="15" cy="9" r="6"/><path d="M4 23h22v4a11 11 0 0 1-22 0z"/></svg><span>DAY</span></span><b>Съёмка добровольцев · оценка FAR/FRR</b></div><nav><a href="/dashboard">← к дашборду</a></nav></header>
 <main>
   <section>
     <div class="card" id="setup">

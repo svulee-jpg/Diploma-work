@@ -7,7 +7,9 @@
 1. Зайдите на https://render.com → **Sign in with GitHub** (аккаунт `svulee-jpg`) → разрешите доступ к репозиторию `Diploma-work` (он закрытый, Render берёт код через GitHub-приложение).
 2. **New +** → **Blueprint** → выберите `Diploma-work` → Render найдёт `render.yaml`.
 3. Когда попросит значение `SMARTPOS_DEMO_PASSWORD`, придумайте пароль (его увидит только Render и вы; в git он не попадает) → **Apply**.
-4. Через 5–10 минут появится ссылка вида `https://smart-pos-demo.onrender.com`. Браузер спросит логин (любой, например `demo`) и пароль.
+4. Через 5–10 минут сервис заработает по адресу **https://espresso-day-smartpos.onrender.com** (имя сервиса задано в `render.yaml`; если Render покажет другой адрес, например с суффиксом, возьмите его со страницы сервиса и поправьте ссылку в README). Браузер спросит логин (любой, например `demo`) и пароль.
+
+Кнопка «Deploy to Render» в [README](../README.md) делает шаги 2–3 одним кликом.
 
 ## Адреса экранов
 `/` киоск · `/queue` очередь · `/board` табло · `/dashboard` дашборд · `/barista` экран персонала

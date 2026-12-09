@@ -3,153 +3,161 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#EA3322">
 <title>Smart POS · киоск</title>
+<link rel="stylesheet" href="/static/espressoday.css?v=2">
 <style>
-  :root { --bg:#f3e9d6; --card:#fffaf0; --ink:#1a1411; --mute:#6b5a4b; --brand:#100f0e; --accent:#8a553a;
-          --sand:#b9926c; --soft:#efdcbd; --cream:#f3e3c3; --ok:#2e7d4f; --line:#dcc6a3; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { height:100%; }
-  body { margin:0; font:17px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); user-select:none;
-         background:linear-gradient(180deg,#f7efe0,#eadbbf) fixed; overflow:hidden; }   /* спокойный фон: узор остался только в шапке */
   .hidden { display:none !important; }
-  button { font:inherit; border:0; cursor:pointer; border-radius:14px; background:var(--brand); color:var(--cream); padding:14px 22px; }
-  button:active { transform:scale(.97); } button.ghost { background:var(--soft); color:var(--ink); }
-  button.big { font-size:22px; padding:18px 30px; border-radius:18px; }
-  .brand { position:fixed; top:0; left:0; right:0; background:var(--brand); color:var(--cream); padding:12px 26px;
-           display:flex; align-items:center; justify-content:space-between; z-index:5; }
-  .brand small { opacity:.7; }
-  /* логотип Espresso Day: надпись + красный знак вместо «О» (воссоздан в SVG, не оригинальный файл) */
-  .logo { display:flex; align-items:center; font-weight:800; font-size:26px; letter-spacing:.03em; line-height:1; color:var(--cream); height:40px; }
-  .logo svg { height:40px; width:25px; margin:0 3px 0 4px; fill:none; stroke:#e8352b; stroke-width:3.6; stroke-linejoin:round; flex:none; }
-  .brand::after { content:""; position:absolute; left:0; right:0; bottom:-12px; height:12px; border-top:2px solid var(--sand);
-                  background:var(--bg) url(/static/leopard.jpg) center 30%/cover; }
-  .screen { position:absolute; inset:64px 0 0 0; padding:22px 26px; }
+  html, body { height:100%; }
+  body { overflow:hidden; user-select:none; font-size:17px; line-height:1.4; }
+  .ed-header { position:fixed; top:0; left:0; right:0; z-index:6; }
+  .hright { display:flex; align-items:center; gap:12px; }
+  .gchip { display:inline-flex; align-items:center; gap:8px; background:var(--ok-soft); color:var(--ok); font-weight:700; border-radius:999px; padding:6px 14px; font-size:14px; }
+  .gchip svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  button.small { padding:8px 16px; font-size:14px; border-radius:999px; }
+  button.big { font-size:20px; padding:0 30px; height:60px; border-radius:16px; }
+  .screen { position:absolute; inset:68px 0 0 0; }
+  .screen:not(.hidden) { animation:fade .3s var(--ease); }
 
-  /* idle */
-  #idle { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:18px; }
-  .lens { flex:none; width:min(300px,34vh); height:min(300px,34vh); border-radius:50%; overflow:hidden; border:8px solid var(--brand); background:#000;
-          box-shadow:0 0 0 6px var(--sand), 0 10px 30px rgba(0,0,0,.4); position:relative; }
+  /* ---------- 1. вход по лицу ---------- */
+  #idle { display:flex; align-items:center; justify-content:center; padding:20px 26px; overflow:auto; }
+  .idle-wrap { display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px; max-width:900px; margin:auto; }
+  .lens { flex:none; width:min(280px,32vh); height:min(280px,32vh); border-radius:50%; overflow:hidden; border:6px solid #fff; background:#fff;
+          box-shadow:0 0 0 2px var(--line), 0 14px 36px rgba(20,20,20,.16); position:relative; }
   .lens video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
-  .lens.pulse { animation:pulse 2s infinite; }
-  @keyframes pulse { 50% { box-shadow:0 0 0 18px rgba(185,146,108,.35), 0 10px 30px rgba(0,0,0,.4); } }
-  .lens .ph { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:90px; background:var(--soft); }
-  #idle h1 { margin:0; font-size:42px; }
-  #idle p { margin:0; color:var(--mute); }
+  .lens.pulse { animation:pulse 2.4s var(--ease) infinite; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(234,51,34,.32), 0 0 0 2px var(--line), 0 14px 36px rgba(20,20,20,.16); }
+                     70%,100% { box-shadow:0 0 0 26px rgba(234,51,34,0), 0 0 0 2px var(--line), 0 14px 36px rgba(20,20,20,.16); } }
+  .lens .ph { position:absolute; inset:0; display:grid; place-items:center; background:var(--soft); }
+  .lens .ph svg { width:46%; height:46%; fill:none; stroke:var(--red); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  #idle h1 { margin:4px 0 0; font-size:clamp(30px,4.4vw,52px); font-weight:800; text-transform:uppercase; line-height:1.05; text-wrap:balance; }
+  #idle h1 em, .hero h2 em { font-style:normal; color:var(--red); }
+  .lead { margin:0; color:var(--mute); font-size:19px; max-width:640px; text-wrap:balance; }
+  .err { margin:0; color:var(--bad); min-height:1.2em; font-size:15px; }
+  .btnrow { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .steps { list-style:none; margin:8px 0 0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); gap:12px; width:100%; }
+  .steps li { background:#fff; border:1px solid var(--line); border-radius:var(--r-lg); padding:14px 16px; text-align:left; display:flex; gap:12px; align-items:center; font-weight:600; line-height:1.25; }
+  .steps b { flex:none; width:34px; height:34px; border-radius:50%; background:var(--red-soft); color:var(--red); display:grid; place-items:center; }
+  .priv { margin:6px 0 0; font-size:13px; color:var(--mute); }
 
-  /* main */
-  #main { display:grid; grid-template-columns:1fr 360px; gap:18px; }
-  .left { overflow-y:auto; padding-right:6px; } .left::-webkit-scrollbar { width:0; }
-  .hero { background:var(--brand); color:var(--cream); border-radius:20px; padding:18px 24px; margin-bottom:14px; border-left:8px solid var(--sand); }
-  .hero h2 { margin:0; font-size:34px; } .hero p { margin:4px 0 0; opacity:.85; }
-  .chips { margin-top:10px; } .chip { display:inline-block; background:rgba(243,227,195,.16); border-radius:999px; padding:3px 12px; margin:2px 6px 2px 0; font-size:14px; }
-  h3 { margin:18px 0 10px; font-size:20px; }
-  .row { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
-  .tile { background:var(--card); border:2px solid var(--line); border-radius:18px; padding:14px 16px; position:relative; cursor:pointer; min-height:112px;
-          display:flex; flex-direction:column; justify-content:space-between; gap:10px; box-shadow:0 2px 8px rgba(16,15,14,.10); }
-  .tile.usual { border-color:var(--accent); background:#fbefd7; }
-  .tile b { font-size:19px; line-height:1.2; }
-  .tile .top { display:flex; align-items:center; gap:12px; }
-  .tile .foot { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; }
-  .ico { flex:none; width:46px; height:46px; border-radius:14px; background:var(--soft); color:var(--accent); display:flex; align-items:center; justify-content:center; }
-  .ico svg { width:26px; height:26px; }
-  .tags { display:flex; flex-wrap:wrap; gap:4px; }
-  .tag { display:inline-block; font-size:12px; color:var(--mute); background:var(--soft); border-radius:999px; padding:2px 9px; }
-  .tag.cold { background:#dcebf2; color:#2a5a73; }
-  /* «Для вас сегодня»: главный блок экрана */
-  .foryou { background:var(--card); border:2px solid var(--accent); border-radius:22px; padding:6px 18px 18px; box-shadow:0 4px 16px rgba(138,85,58,.18); }
-  .foryou h3 { display:flex; align-items:center; gap:10px; margin:12px 0 12px; font-size:22px; }
-  .ai { font-size:12px; font-weight:700; letter-spacing:.06em; color:#fff; background:var(--accent); border-radius:999px; padding:2px 10px; }
-  .row.feat { grid-template-columns:repeat(3,1fr); }
-  .tile.sug { min-height:158px; padding:16px 18px; }
-  .tile.sug b { font-size:23px; } .tile.sug .ico { width:54px; height:54px; border-radius:16px; background:#f3dfc0; } .tile.sug .ico svg { width:30px; height:30px; }
-  .tile.sug .pr { font-size:22px; }
-  .why { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--accent); background:#f7e6cb; border-radius:999px; padding:3px 11px; font-weight:600; align-self:flex-start; }
-  .tile .pr { font-size:19px; font-weight:700; } .tile s { color:var(--mute); font-weight:400; font-size:15px; margin-right:6px; }
-  .tile.blocked { cursor:not-allowed; background:#e4d8c2; border-style:dashed; box-shadow:none; }
-  .tile.blocked b, .tile.blocked .pr { opacity:.55; }
-  .tile .warn { font-size:13px; color:#a2261d; font-weight:600; }
-  .tile .swap { font-size:13px; color:var(--ok); font-weight:600; }
-  .diets { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:8px 0 2px; }
-  .diets label { background:var(--soft); border-radius:999px; padding:6px 14px; font-size:15px; cursor:pointer; }
-  .diets input { margin-right:6px; }
-  .badge { position:absolute; top:-9px; right:12px; background:var(--accent); color:#fff; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:700; }
-  .tabs { display:flex; gap:8px; margin:14px 0 10px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
+  /* ---------- 2. меню в стиле планшета Drinkit ---------- */
+  #main { display:flex; flex-direction:column; }
+  .tabs { flex:none; display:flex; gap:8px; padding:14px 26px 10px; overflow-x:auto; scrollbar-width:none; }
   .tabs::-webkit-scrollbar { display:none; }
-  .tabs button { flex:none; white-space:nowrap; background:var(--card); color:var(--ink); border:2px solid var(--line); padding:10px 18px; }
-  .tabs button.on { background:var(--brand); color:var(--cream); border-color:var(--brand); }
+  .tabs button { flex:none; white-space:nowrap; height:46px; padding:0 20px; border-radius:999px; background:#fff; color:var(--ink); font-weight:600; box-shadow:inset 0 0 0 1px var(--line); }
+  .tabs button:hover:not(:disabled) { background:var(--soft); }
+  .tabs button.on { background:var(--red); color:#fff; box-shadow:none; }
+  .scroller { flex:1; overflow-y:auto; padding:0 26px; position:relative; scroll-behavior:smooth; }
+  .scroller::-webkit-scrollbar { width:0; }
+  .hero { padding:6px 0 2px; }
+  .hero h2 { margin:0; font-size:clamp(26px,3vw,36px); font-weight:800; text-transform:uppercase; line-height:1.1; text-wrap:balance; }
+  .hero p { margin:6px 0 0; color:var(--mute); font-size:17px; }
+  .chips { margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { background:#fff; border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:14px; font-weight:500; }
+  .chip.red { background:var(--red-soft); border-color:transparent; color:var(--red-press); font-weight:600; }
+  .sec { display:flex; align-items:baseline; gap:12px; margin:24px 0 14px; font-size:clamp(26px,3vw,34px); font-weight:800; text-transform:lowercase; letter-spacing:-.01em; line-height:1.1; scroll-margin-top:8px; }
+  .sec small { font-size:16px; font-weight:500; color:var(--mute); }
+  .ai { align-self:center; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#fff; background:var(--red); border-radius:999px; padding:3px 10px; }
+  .row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+  .row.feat { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  @media (max-width:1100px) { .row { grid-template-columns:repeat(3,minmax(0,1fr)); } .row.feat { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (max-width:700px) { .row, .row.feat { grid-template-columns:repeat(2,minmax(0,1fr)); } .steps { grid-template-columns:1fr; } }
 
-  /* cart */
-  .cart { background:var(--card); border-radius:20px; padding:18px; display:flex; flex-direction:column; box-shadow:0 3px 14px rgba(16,15,14,.25); max-height:100%; }
-  .cart h3 { margin:0 0 8px; background:none; padding:0; }
-  .lines { flex:1; overflow-y:auto; }
-  .ln { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px dashed var(--line); }
-  .ln span.n { flex:1; } .ln .q { display:flex; align-items:center; gap:8px; }
-  .ln .q button { padding:4px 12px; border-radius:10px; background:var(--soft); color:var(--ink); }
-  .tot { display:flex; justify-content:space-between; font-size:26px; font-weight:800; margin:12px 0 8px; }
-  .bonus { font-size:15px; color:var(--mute); margin-bottom:8px; }
+  .tile { position:relative; background:#fff; border:2px solid transparent; border-radius:20px; padding:10px 10px 12px; cursor:pointer; display:flex; flex-direction:column; gap:6px;
+          box-shadow:0 1px 2px rgba(20,20,20,.05); transition:transform .18s var(--ease), box-shadow .18s var(--ease), border-color .18s; }
+  @media (hover:hover) { .tile:hover { transform:translateY(-2px); box-shadow:var(--shadow); } }
+  .tile:active { transform:scale(.985); }
+  .tile.inc { border-color:var(--red); box-shadow:0 0 0 4px var(--red-soft); }
+  .art { height:148px; border-radius:14px; background:var(--tint, var(--soft)); display:flex; align-items:flex-end; justify-content:center; overflow:hidden; position:relative; }
+  .art svg { height:136px; width:auto; margin-bottom:-2px; }
+  .body { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+  .nm { font-weight:700; font-size:18px; line-height:1.2; padding:2px 4px 0; }
+  .meta { padding:0 4px; color:var(--mute); font-size:14px; min-height:1.3em; }
+  .meta .warn { color:var(--bad); font-weight:600; } .meta .swap { color:var(--ok); font-weight:600; }
+  .foot { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 4px 0; margin-top:auto; min-height:46px; }
+  .pr { font-weight:800; font-size:19px; font-variant-numeric:tabular-nums; }
+  .pr s { color:var(--mute); font-weight:500; font-size:14px; margin-right:6px; }
+  .add { width:46px; height:46px; border-radius:50%; padding:0; display:grid; place-items:center; }
+  .add svg { width:22px; height:22px; fill:none; stroke:#fff; stroke-width:2.6; stroke-linecap:round; }
+  .step { display:inline-flex; align-items:center; gap:2px; background:var(--soft); border-radius:999px; padding:3px; }
+  .step button { width:40px; height:40px; border-radius:50%; padding:0; background:#fff; color:var(--ink); font-size:22px; line-height:1; box-shadow:0 1px 2px rgba(20,20,20,.1); }
+  .step button:hover:not(:disabled) { background:#fff; color:var(--red); }
+  .step b { min-width:28px; text-align:center; font-variant-numeric:tabular-nums; }
+  .badge { position:absolute; top:10px; left:10px; background:var(--yellow); color:#000; font-weight:800; font-size:12px; border-radius:999px; padding:3px 10px; z-index:1; }
+  .tile.blocked { cursor:not-allowed; background:#FAFAFB; box-shadow:none; }
+  .tile.blocked .art { filter:grayscale(1); opacity:.45; } .tile.blocked .nm, .tile.blocked .pr { opacity:.5; }
+  /* «для вас сегодня»: карточки ИИ-подборки горизонтальные */
+  .tile.sug { flex-direction:row; align-items:center; gap:14px; padding:12px; }
+  .tile.sug .art { flex:none; width:132px; height:132px; } .tile.sug .art svg { height:124px; }
+  .tile.usual { border-color:var(--red); }
+  .why { display:inline-flex; align-self:flex-start; gap:6px; font-size:12.5px; font-weight:700; color:var(--red-press); background:var(--red-soft); border-radius:999px; padding:3px 10px; line-height:1.2; }
 
-  /* modal */
-  .modal { position:fixed; inset:0; background:rgba(16,15,14,.7); z-index:20; display:flex; align-items:center; justify-content:center; padding:20px; }
-  .box { background:var(--card); border-radius:24px; padding:28px 32px; max-width:560px; width:100%; text-align:center; border-top:10px solid var(--accent); }
-  .box h2 { margin:0 0 8px; font-size:30px; } .box p { color:var(--mute); }
-  .box .btns { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:18px; }
-  .box input[type=text] { width:100%; font:inherit; font-size:20px; padding:12px 14px; border-radius:12px; border:2px solid var(--line); margin:6px 0; }
-  .box label.c { display:flex; gap:10px; text-align:left; font-size:14px; color:var(--ink); margin-top:8px; }
-  .spin { width:54px; height:54px; border-radius:50%; border:6px solid var(--soft); border-top-color:var(--accent); animation:sp 1s linear infinite; margin:18px auto; }
+  /* нижняя плашка корзины */
+  .bar { position:absolute; left:26px; right:26px; bottom:16px; z-index:8; display:flex; align-items:center; justify-content:space-between; gap:14px;
+         background:var(--ink); color:#fff; border-radius:22px; padding:10px 10px 10px 22px; box-shadow:0 14px 36px rgba(20,20,20,.28); cursor:pointer; animation:up .35s var(--ease); }
+  @keyframes up { from { transform:translateY(24px); opacity:0; } }
+  .bar .bl { display:flex; align-items:center; font-weight:600; font-size:18px; }
+  .bar .cnt { display:inline-grid; place-items:center; min-width:34px; height:34px; border-radius:50%; background:#fff; color:var(--ink); font-weight:800; margin-right:12px; }
+  .bar .br { display:flex; align-items:center; gap:16px; } .bar b { font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .bump { animation:bump .35s var(--ease); } @keyframes bump { 40% { transform:scale(1.07); } }
+
+  /* корзина: шторка снизу */
+  .sheet { position:fixed; inset:0; z-index:15; background:rgba(20,20,20,.5); backdrop-filter:blur(4px); display:flex; align-items:flex-end; justify-content:center; animation:fade .2s; }
+  .panel { background:#fff; border-radius:28px 28px 0 0; width:min(760px,100%); max-height:92%; overflow-y:auto; padding:22px 26px 26px; animation:sheetup .35s var(--ease); }
+  @keyframes sheetup { from { transform:translateY(40px); opacity:0; } }
+  .phead { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .phead h2 { margin:0; font-size:30px; font-weight:800; text-transform:uppercase; }
+  .x { width:44px; height:44px; padding:0; border-radius:50%; display:grid; place-items:center; font-size:20px; }
+  .ln { display:grid; grid-template-columns:52px 1fr auto; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .ln .th { width:52px; height:52px; border-radius:12px; background:var(--tint, var(--soft)); display:flex; align-items:flex-end; justify-content:center; overflow:hidden; }
+  .ln .th svg { height:48px; width:auto; }
+  .ln .n { font-weight:600; line-height:1.2; } .ln .n small { display:block; color:var(--mute); font-weight:400; font-size:14px; }
+  .empty { color:var(--mute); text-align:center; padding:26px 10px; }
+  .together h3 { margin:16px 0 8px; font-size:24px; font-weight:800; text-transform:lowercase; }
+  .car { display:flex; gap:12px; overflow-x:auto; padding:4px 2px 10px; scrollbar-width:none; }
+  .car::-webkit-scrollbar { display:none; }
+  .mini { flex:none; width:190px; background:var(--bg); border-radius:18px; padding:10px; display:flex; flex-direction:column; gap:6px; }
+  .mini .th { height:96px; border-radius:12px; background:var(--tint, var(--soft)); display:flex; align-items:flex-end; justify-content:center; overflow:hidden; }
+  .mini .th svg { height:90px; width:auto; }
+  .mini .nm { font-size:15px; } .mini .why2 { font-size:12px; color:var(--mute); line-height:1.25; min-height:30px; padding:0 4px; }
+  .mini .foot { min-height:42px; } .mini .add { width:40px; height:40px; }
+  .bonus { font-size:14px; color:var(--mute); margin:10px 0 4px; }
+  .tot { display:flex; justify-content:space-between; align-items:baseline; font-size:30px; font-weight:800; margin:8px 0 12px; font-variant-numeric:tabular-nums; }
+  #pay { width:100%; } #cancel { width:100%; margin-top:8px; }
+
+  /* окна */
+  .modal { position:fixed; inset:0; background:rgba(20,20,20,.55); backdrop-filter:blur(6px); z-index:20; display:flex; align-items:center; justify-content:center; padding:20px; animation:fade .2s; }
+  .box { background:#fff; border-radius:28px; padding:30px 34px; max-width:580px; width:100%; max-height:100%; overflow-y:auto; text-align:center; box-shadow:0 24px 60px rgba(20,20,20,.3); animation:pop .3s var(--ease); }
+  @keyframes pop { from { opacity:0; transform:translateY(12px) scale(.97); } }
+  .box h2 { margin:0 0 8px; font-size:28px; font-weight:800; text-transform:uppercase; line-height:1.15; text-wrap:balance; }
+  .box p { color:var(--mute); }
+  .box .btns { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:20px; }
+  .box input[type=text] { font-size:20px; padding:14px 16px; border-radius:14px; margin:6px 0; }
+  .box label.c { display:flex; gap:10px; text-align:left; font-size:14px; color:var(--ink); margin-top:10px; }
+  .diets { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:8px 0 2px; }
+  .diets label { background:var(--soft); border-radius:999px; padding:7px 14px; font-size:15px; cursor:pointer; }
+  .diets input { margin-right:6px; accent-color:var(--red); }
+  .spin { width:54px; height:54px; border-radius:50%; border:6px solid var(--soft); border-top-color:var(--red); animation:sp 1s linear infinite; margin:18px auto; }
   @keyframes sp { to { transform:rotate(360deg); } }
-  .qr { width:170px; height:170px; margin:10px auto; background:
-        repeating-conic-gradient(var(--brand) 0 25%, #fff 0 50%) 0 0/34px 34px; border:10px solid #fff; border-radius:8px; outline:2px solid var(--brand); }
+  .qr { width:170px; height:170px; margin:10px auto; background:repeating-conic-gradient(var(--ink) 0 25%, #fff 0 50%) 0 0/34px 34px; border:10px solid #fff; border-radius:8px; outline:2px solid var(--ink); }
   .ok { color:var(--ok); }
 
-  /* demo panel */
-  #demo { position:fixed; left:10px; bottom:10px; z-index:30; background:rgba(16,15,14,.86); color:var(--cream); border-radius:14px; padding:10px 12px; font-size:13px; max-width:300px; }
-  #demo select { width:100%; margin:3px 0; padding:5px; border-radius:8px; font:inherit; font-size:13px; }
-  #demo button { padding:6px 10px; font-size:13px; margin:3px 3px 0 0; }
-  #priv { position:fixed; bottom:8px; right:14px; font-size:12px; color:#3a2c20; background:rgba(255,248,234,.85); border-radius:8px; padding:3px 10px; z-index:4; }
+  /* демо-панель (только в режиме симуляции): живёт в шапке и ничего не перекрывает */
+  #demo { position:relative; font-size:13px; }
+  #demo summary { cursor:pointer; list-style:none; font-weight:700; background:var(--ink); color:#fff; border-radius:999px; padding:7px 14px; }
+  #demo summary::-webkit-details-marker { display:none; }
+  #demo .dp { position:absolute; right:0; top:calc(100% + 10px); width:260px; background:var(--ink); color:#fff; border-radius:16px; padding:12px; box-shadow:var(--shadow); z-index:40; }
+  #demo select { margin:4px 0; padding:7px; font-size:13px; border-radius:8px; }
+  #demo button { padding:7px 12px; font-size:13px; margin:4px 4px 0 0; border-radius:999px; }
 </style>
 </head>
 <body>
-<div class="brand">
-  <div class="logo" role="img" aria-label="Espresso Day"><span>ESPRESS</span><svg viewBox="0 0 30 48" aria-hidden="true"><circle cx="15" cy="9" r="6" /><path d="M4 23h22v4a11 11 0 0 1-22 0z" /></svg><span>DAY</span></div>
-  <small id="clock">киоск самообслуживания · демо</small>
-</div>
-
-<!-- 1. ожидание -->
-<section class="screen" id="idle">
-  <div class="lens pulse"><video id="cam" autoplay playsinline muted class="hidden"></video><div class="ph" id="ph">🙂</div></div>
-  <h1>Подойдите ближе: мы вас узнаем</h1>
-  <p>Камера узнаёт только зарегистрированных гостей. Кадры не сохраняются.</p>
-  <p id="camMsg" style="color:#a33;min-height:1.2em"></p>
-  <button class="big" id="camBtn">📷 Включить камеру</button>
-  <button class="big ghost" id="asGuest">Заказать без распознавания</button>
-</section>
-
-<!-- 2. заказ -->
-<section class="screen hidden" id="main">
-  <div class="left">
-    <div class="hero"><h2 id="hello"></h2><p id="sub"></p><div class="chips" id="chips"></div></div>
-    <div class="foryou">
-      <h3><span id="suggTitle">Для вас сегодня</span><span class="ai">ИИ-подборка</span></h3>
-      <div class="row feat" id="sugg"></div>
-    </div>
-    <div class="tabs" id="tabs"></div>
-    <div class="row" id="menu"></div>
-    <div style="height:30px"></div>
-  </div>
-  <aside class="cart">
-    <h3>Ваш заказ</h3>
-    <div class="lines" id="lines"></div>
-    <div class="bonus" id="bonusbox"></div>
-    <div class="tot"><span>Итого</span><span id="total">0 ₸</span></div>
-    <button class="big" id="pay">Оплатить</button>
-    <button class="ghost" id="cancel" style="margin-top:8px">Отмена</button>
-  </aside>
-</section>
-
-<div id="modal" class="modal hidden"><div class="box" id="box"></div></div>
-
-<div id="demo" class="hidden">
-  <b>Демо-панель</b>
+<header class="ed-header">
+  <a class="logo" role="img" aria-label="Espresso Day"><span>ESPRESS</span><svg viewBox="0 0 30 48" aria-hidden="true"><circle cx="15" cy="9" r="6" /><path d="M4 23h22v4a11 11 0 0 1-22 0z" /></svg><span>DAY</span></a>
+  <div class="hright">
+<details id="demo" class="hidden">
+  <summary>Демо-панель</summary>
+  <div class="dp">
   <select id="dGuest"></select>
   <button id="dScan">Гость подошёл</button><button id="dStranger" class="ghost">Незнакомец</button>
   <select id="dDate">
@@ -160,14 +168,72 @@
     <option value="2027-03-19">19 марта (скоро Наурыз)</option>
   </select>
   <select id="dHour"><option value="">Время: сейчас</option><option value="9">Утро 09:00</option><option value="14">День 14:00</option><option value="19">Вечер 19:00</option></select>
+  </div>
+</details>
+    <span class="gchip hidden" id="gchip"></span>
+    <button class="ghost small hidden" id="notme">Это не я</button>
+    <small class="sub" id="clock">киоск самообслуживания · демо</small>
+  </div>
+</header>
+
+<!-- 1. вход по лицу вместо ввода номера телефона -->
+<section class="screen" id="idle">
+  <div class="idle-wrap">
+    <div class="lens pulse"><video id="cam" autoplay playsinline muted class="hidden"></video>
+      <div class="ph" id="ph"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 16V8a2 2 0 0 1 2-2h8M32 6h8a2 2 0 0 1 2 2v8M42 32v8a2 2 0 0 1-2 2h-8M16 42H8a2 2 0 0 1-2-2v-8"/><path d="M17 20v3M31 20v3M24 21v6h-2.5"/><path d="M17.500 33q6.500 5 13 0"/></svg></div></div>
+    <h1>Заказывайте <em>по лицу</em></h1>
+    <p class="lead">Без номера телефона и приложения: посмотрите в камеру, и мы узнаем вас и предложим ваш обычный заказ</p>
+    <p class="err" id="camMsg"></p>
+    <div class="btnrow">
+      <button class="big" id="camBtn">Включить камеру</button>
+      <button class="big ghost" id="asGuest">Заказать без распознавания</button>
+    </div>
+    <ol class="steps">
+      <li><b>1</b>Посмотрите в камеру</li>
+      <li><b>2</b>Мы узнаём вас и достаём ваши любимые напитки</li>
+      <li><b>3</b>Выберите «как обычно» и оплатите</li>
+    </ol>
+    <p class="priv" id="priv">Хранится только числовой вектор лица, не фото. Согласие можно отозвать в любой момент.</p>
+  </div>
+</section>
+
+<!-- 2. меню -->
+<section class="screen hidden" id="main">
+  <nav class="tabs" id="tabs" aria-label="Разделы меню"></nav>
+  <div class="scroller" id="scroller">
+    <div class="hero"><h2 id="hello"></h2><p id="sub"></p><div class="chips" id="chips"></div></div>
+    <div id="sections"></div>
+    <div style="height:110px"></div>
+  </div>
+  <div class="bar hidden" id="bar" role="button" tabindex="0" aria-label="Открыть корзину">
+    <div class="bl"><span class="cnt" id="barCnt">0</span>Корзина</div>
+    <div class="br"><b id="barTotal">0 ₸</b><button class="big" id="barBtn">Оформить</button></div>
+  </div>
+</section>
+
+<!-- корзина -->
+<div class="sheet hidden" id="sheet">
+  <div class="panel">
+    <div class="phead"><h2>Ваш заказ</h2><button class="ghost x" id="sheetX" aria-label="Закрыть">✕</button></div>
+    <div id="lines"></div>
+    <div class="together hidden" id="together"><h3>вместе вкуснее</h3><div class="car" id="car"></div></div>
+    <div class="bonus" id="bonusbox"></div>
+    <div class="tot"><span>Итого</span><span id="total">0 ₸</span></div>
+    <button class="big" id="pay">Оплатить</button>
+    <button class="ghost big" id="cancel">Отменить заказ</button>
+  </div>
 </div>
-<div id="priv">🔒 Хранится только числовой вектор лица, не фото. Согласие можно отозвать.</div>
+
+<div id="modal" class="modal hidden"><div class="box" id="box"></div></div>
+
+
 
 <script>
 const $ = id => document.getElementById(id);
 const money = n => n.toLocaleString("ru-RU") + " ₸";
-const st = {screen:"idle", customer:null, cart:{}, products:[], ctx:null, tab:"coffee", groups:[], engine:null, busy:false, cool:false,
-            upsold:false, shown:[], idleTimer:null, scanning:false};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const st = {screen:"idle", customer:null, cart:{}, products:[], ctx:null, groups:[], engine:null, cool:false,
+            shown:{}, recs:[], recFor:null, idleTimer:null, scanning:false};
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
@@ -177,23 +243,98 @@ async function api(path, body) {
 const demo = () => ({date: $("dDate").value || null, hour: $("dHour").value ? +$("dHour").value : null});
 const prod = id => st.products.find(p => p.id === id);
 const DIET = {milk:"молоко и лактоза", gluten:"глютен", nuts:"орехи", eggs:"яйца", vegan:"веганское питание"};
+const shownList = () => Object.entries(st.shown).map(([id, probability]) => ({product_id: +id, probability}));
+
+/* ---------- иллюстрации напитков (свои SVG, без чужих фото) ---------- */
+let _u = 0;
+const COLD = new Set(["icecoffee", "tonic", "lemonade", "icetea", "icematcha", "shake", "smoothie", "fresh"]);
+const PAL = [   // [название, основной цвет, верхний слой, подложка карточки]
+  [/голуб/i, "#5FB3E6", "#D6EEFA", "#E7F3FC"],
+  [/matcha|матч/i, "#7FB24E", "#EAF3D8", "#EDF5E2"],
+  [/клубнич|qulpyn|qúlpın/i, "#F2708C", "#FFD9E1", "#FFEAEE"],
+  [/ягод/i, "#8E4A9E", "#E4CDEB", "#F1E6F6"],
+  [/апельсин/i, "#FF9A1F", "#FFD59A", "#FFEDD2"],
+  [/яблок/i, "#9CCB45", "#EAF5C9", "#F2F8E0"],
+  [/манго|маракуй|tropikal|ананас|jazǵy|ǵajaiyp|samal|shie/i, "#FFB52E", "#FFE7A3", "#FFF2D2"],
+  [/киви|kiwi|лайм|мохито|kók|klassik|базилик/i, "#8CCB6A", "#E3F5D3", "#EAF7DF"],
+  [/глинтвейн/i, "#8C2F39", "#C45A66", "#F8E4E6"],
+  [/облепих|имбир|марокк|карак|клюкв/i, "#D98A2B", "#F2C27A", "#FBECD5"],
+  [/какао|шоколад|мокк|фраппу/i, "#6B4128", "#C9A27C", "#F2E8DC"],
+  [/пломбир|ванил|вафл|попкорн|сырн|тарт|мороженое|сгущ|банан|мусс|пудинг|құрт|кокос|kokos/i, "#E9D3B0", "#FFF6E6", "#FBF2E4"],
+  [/тоник|tonic|бамбл|bumble/i, "#F0B25E", "#FFF0CF", "#FFF3DD"],
+  [/эспрессо|американо|декаф/i, "#2E1B12", "#5A3B28", "#EFE7DF"],
+];
+const palOf = p => { const m = PAL.find(x => x[0].test(p.name)); return m ? {a:m[1], b:m[2], t:m[3]} : COLD.has(p.group) ? {a:"#B07A4A", b:"#F1E3CF", t:"#F5EDE3"} : {a:"#8B5E3C", b:"#E8D2B3", t:"#F3EADF"}; };
+const wrapSvg = b => `<svg viewBox="0 0 120 140" aria-hidden="true"><ellipse cx="60" cy="130" rx="38" ry="5" fill="rgba(20,20,20,.07)"/>${b}</svg>`;
+const BODY = "M31 46H89L83.5 125Q83 132 76.5 132H43.5Q37 132 36.5 125Z", EDGE = 'stroke="rgba(20,20,20,.14)" stroke-width="1.6"';
+function icedSvg(c, dome) {
+  const id = "k" + (++_u);
+  return wrapSvg(`<defs><clipPath id="${id}"><path d="${BODY}"/></clipPath></defs>
+    <path d="M72 6L65 52" stroke="#EA3322" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <path d="${BODY}" fill="#fff" fill-opacity=".75"/>
+    <g clip-path="url(#${id})"><rect x="20" y="62" width="90" height="80" fill="${c.a}"/><rect x="20" y="62" width="90" height="28" fill="${c.b}"/>
+      <rect x="42" y="68" width="15" height="15" rx="3.5" transform="rotate(-14 49 75)" fill="#fff" fill-opacity=".5"/>
+      <rect x="62" y="74" width="14" height="14" rx="3.5" transform="rotate(10 69 81)" fill="#fff" fill-opacity=".42"/>
+      <rect x="50" y="96" width="13" height="13" rx="3.5" transform="rotate(-6 56 102)" fill="#fff" fill-opacity=".28"/></g>
+    <path d="${BODY}" fill="none" ${EDGE}/><path d="M43 64L46 120" stroke="#fff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+    ${dome ? `<path d="M33 46Q33 22 60 20Q87 22 87 46Z" fill="#fff" ${EDGE}/>` : `<path d="M29 44Q60 22 91 44Z" fill="#fff" fill-opacity=".9" ${EDGE}/>`}
+    <rect x="27" y="43" width="66" height="6" rx="3" fill="#fff" ${EDGE}/>`);
+}
+const hotSvg = c => wrapSvg(`<path d="M48 24q-7 8 0 15M62 16q-7 8 0 15M76 24q-7 8 0 15" stroke="#B8B8C0" stroke-width="3" stroke-linecap="round" fill="none" opacity=".75"/>
+  <path d="M32 50H88L82.5 125Q82 132 75 132H45Q38 132 37.500 125Z" fill="#fff" ${EDGE}/>
+  <path d="M34.700 76H85.300L83.700 102H36.300Z" fill="${c.a}"/><circle cx="60" cy="89" r="5.500" fill="none" stroke="#fff" stroke-width="2.600"/>
+  <path d="M29 50Q29 40 40 40H80Q91 40 91 50Z" fill="#232326"/><rect x="26" y="47" width="68" height="7" rx="3.500" fill="#2F2F33"/>`);
+const shotSvg = () => wrapSvg(`<path d="M52 40q-6 8 0 14M66 32q-6 8 0 14" stroke="#B8B8C0" stroke-width="3" stroke-linecap="round" fill="none" opacity=".75"/>
+  <ellipse cx="60" cy="122" rx="46" ry="9" fill="#fff" ${EDGE}/><path d="M32 78H88Q88 116 60 118Q32 116 32 78Z" fill="#fff" ${EDGE}/>
+  <path d="M88 84q18 0 16 14q-2 11-17 9" fill="none" stroke="rgba(20,20,20,.12)" stroke-width="9" stroke-linecap="round"/><path d="M88 84q18 0 16 14q-2 11-17 9" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="60" cy="78" rx="28" ry="6.500" fill="#3A2215"/><ellipse cx="60" cy="78" rx="23" ry="4.200" fill="#B97A45"/>`);
+const FOODART = [
+  [/круассан/, "#FFF0DA", `<path d="M12 104Q16 56 60 50Q104 56 108 104Q94 92 84 98Q72 78 60 78Q48 78 36 98Q26 92 12 104Z" fill="#E3A24B"/><path d="M40 62Q46 84 38 98M60 52V78M80 62Q74 84 82 98M26 74Q30 88 24 98M94 74Q90 88 96 98" stroke="#C27A2C" stroke-width="3" fill="none" stroke-linecap="round"/>`],
+  [/чизкейк/, "#FFF1E2", `<path d="M14 112V74L106 66V112Z" fill="#FFF0C9"/><path d="M14 98H106V112H14Z" fill="#C9955B"/><path d="M14 74L106 66V80Q60 92 14 84Z" fill="#E2536B"/><circle cx="40" cy="74" r="4" fill="#fff" opacity=".6"/>`],
+  [/кекс/, "#FFEBD6", `<path d="M16 112V76Q16 54 60 54Q104 54 104 76V112Z" fill="#B9773F"/><path d="M16 78Q60 56 104 78Q104 90 60 86Q16 90 16 78Z" fill="#F6E7CB"/><circle cx="40" cy="98" r="3" fill="#E58A2B"/><circle cx="64" cy="102" r="3" fill="#E58A2B"/><circle cx="82" cy="96" r="3" fill="#E58A2B"/>`],
+  [/хлеб/, "#FFF3D6", `<path d="M16 112V78Q16 56 60 56Q104 56 104 78V112Z" fill="#D9A252"/><path d="M26 66Q60 54 94 66M30 82Q60 72 90 82" stroke="#B9812E" stroke-width="4" fill="none" stroke-linecap="round"/>`],
+  [/печенье/, "#FBEBD5", `<circle cx="60" cy="90" r="36" fill="#D9A25F"/><circle cx="46" cy="78" r="5" fill="#5A3322"/><circle cx="70" cy="74" r="4.500" fill="#5A3322"/><circle cx="76" cy="98" r="5" fill="#5A3322"/><circle cx="50" cy="102" r="4" fill="#5A3322"/><circle cx="62" cy="90" r="3.500" fill="#5A3322"/>`],
+  [/сэндвич/, "#EAF3DD", `<path d="M16 76Q16 52 60 52Q104 52 104 76Z" fill="#E3B26A"/><rect x="14" y="78" width="92" height="9" rx="4.500" fill="#7DBA4F"/><rect x="18" y="86" width="84" height="9" rx="3" fill="#E97B6B"/><rect x="14" y="94" width="92" height="7" rx="3" fill="#F5D87A"/><path d="M16 102H104V108Q104 118 60 118Q16 118 16 108Z" fill="#E3B26A"/>`],
+];
+function extraArt(n) {
+  const logo = (y) => `<circle cx="60" cy="${y}" r="6" fill="none" stroke="#EA3322" stroke-width="3"/>`;
+  if (/сироп/.test(n)) return {tint:"#FFF3DD", svg: wrapSvg(`<rect x="46" y="30" width="28" height="16" rx="4" fill="#232326"/><path d="M44 46H76V122Q76 130 68 130H52Q44 130 44 122Z" fill="#E8A840"/><rect x="44" y="72" width="32" height="30" fill="#fff"/>${logo(87)}`)};
+  if (/молоко/.test(n)) return {tint:"#EAF3DD", svg: wrapSvg(`<path d="M34 48L60 30L86 48V124H34Z" fill="#fff" ${EDGE}/><path d="M34 48L60 30L86 48Z" fill="#7DBA4F"/><circle cx="60" cy="86" r="10" fill="none" stroke="#7DBA4F" stroke-width="4"/>`)};
+  if (/вода/.test(n)) return {tint:"#E7F3FC", svg: wrapSvg(`<rect x="50" y="22" width="20" height="12" rx="3" fill="#EA3322"/><path d="M46 34H74L80 54V122Q80 130 72 130H48Q40 130 40 122V54Z" fill="#CFE8F8" ${EDGE}/><rect x="40" y="76" width="40" height="26" fill="#fff"/>${logo(89)}`)};
+  if (/кофе \d/.test(n)) return {tint:"#EFE7DF", svg: wrapSvg(`<path d="M32 40H88L94 126H26Z" fill="#232326"/><path d="M32 40H88L86 52H34Z" fill="#3A3A3F"/><circle cx="60" cy="88" r="12" fill="none" stroke="#EA3322" stroke-width="4"/>`)};
+  return {tint:"#F0F0F4", svg: shotSvg()};
+}
+function art(p) {
+  const n = p.name.toLowerCase();
+  if (p.category === "food") { const f = FOODART.find(x => x[0].test(n)) || FOODART[0]; return {tint:f[1], svg:wrapSvg(f[2])}; }
+  if (p.group === "extra") return extraArt(n);
+  const pl = palOf(p);
+  if (/^эспрессо 0/.test(n)) return {tint:pl.t, svg:shotSvg()};
+  const cold = COLD.has(p.group), dome = cold && /фраппу|коктейл|пломбир|мусс|пудинг/.test(n);
+  return {tint:pl.t, svg: cold ? icedSvg(pl, dome) : hotSvg(pl)};
+}
+const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
 /* ---------- экраны ---------- */
-function show(name) { st.screen = name; $("idle").classList.toggle("hidden", name !== "idle"); $("main").classList.toggle("hidden", name !== "main"); }
+function show(name) { st.screen = name; $("idle").classList.toggle("hidden", name !== "idle"); $("main").classList.toggle("hidden", name !== "main");
+  if (name !== "main") { $("gchip").classList.add("hidden"); $("notme").classList.add("hidden"); } }
 function modal(html) { $("box").innerHTML = html; $("modal").classList.remove("hidden"); }
 function closeModal() { $("modal").classList.add("hidden"); }
+function openSheet() { $("sheet").classList.remove("hidden"); loadTogether(); }
+function closeSheet() { $("sheet").classList.add("hidden"); }
 function touch() { clearTimeout(st.idleTimer); if (st.screen === "main") st.idleTimer = setTimeout(reset, 60000); }
 document.addEventListener("click", touch);
 
 function reset() {
-  closeModal(); st.customer = null; st.cart = {}; st.upsold = false; st.shown = []; show("idle");
+  closeModal(); closeSheet(); st.customer = null; st.cart = {}; st.shown = {}; st.recs = []; st.recFor = null; show("idle");
   st.cool = true; setTimeout(() => st.cool = false, 4000);
 }
+$("notme").onclick = reset;   // «это не я»: ошиблись с распознаванием, вернуться к камере
 
 /* ---------- старт сессии ---------- */
 async function startSession(customer) {
-  st.customer = customer; st.cart = {}; st.upsold = false; st.shown = []; st.tab = "coffee";
-  closeModal(); show("main"); await refresh(); touch();
+  st.customer = customer; st.cart = {}; st.shown = {}; st.recs = []; st.recFor = null;
+  closeModal(); closeSheet(); show("main"); await refresh(); $("scroller").scrollTop = 0; touch();
 }
 async function refresh() {
   const d = demo();
@@ -201,119 +342,127 @@ async function refresh() {
     api(`/api/kiosk/menu?${new URLSearchParams(Object.fromEntries(Object.entries({...d, customer_id: st.customer?.id ?? null}).filter(([,v]) => v !== null)))}`),
     api("/api/kiosk/suggest", {customer_id: st.customer?.id ?? null, ...d})]);
   st.products = m.products; st.groups = m.groups; st.ctx = m.context; st.sugg = s;
-  renderHero(); renderSugg(); renderMenu(); renderCart();
+  renderHero(); renderMenu(); renderCart();
 }
+
 function renderHero() {
   const c = st.ctx, g = st.sugg.greeting;
-  $("hello").textContent = g.hello; $("sub").textContent = g.sub;
-  const chips = [`${c.weekday_ru}`, c.daypart_ru, c.season_ru];
-  if (c.holiday) chips.push("🎉 " + c.holiday.name);
-  if (st.customer) chips.push(`⭐ ${st.customer.bonus} бонусов`);
-  (st.customer?.diet || []).forEach(t => chips.push("🚫 без: " + (DIET[t] || t)));
-  $("chips").innerHTML = chips.map(x => `<span class="chip">${x}</span>`).join("");
+  const m = /^(.*?,\s*)(.+?)(!?)$/.exec(g.hello);
+  $("hello").innerHTML = m ? `${esc(m[1])}<em>${esc(m[2])}</em>${esc(m[3])}` : esc(g.hello);
+  $("sub").textContent = g.sub;
+  const chips = [`<span class="chip">${esc(c.weekday_ru)}</span>`, `<span class="chip">${esc(c.daypart_ru)}</span>`, `<span class="chip">${esc(c.season_ru)}</span>`];
+  if (c.holiday) chips.push(`<span class="chip red">🎉 ${esc(c.holiday.name)}</span>`);
+  if (st.customer) chips.push(`<span class="chip red">⭐ ${st.customer.bonus} бонусов</span>`);
+  (st.customer?.diet || []).forEach(t => chips.push(`<span class="chip">🚫 без: ${esc(DIET[t] || t)}</span>`));
+  $("chips").innerHTML = chips.join("");
+  const known = !!st.customer;
+  $("gchip").classList.toggle("hidden", !known); $("notme").classList.toggle("hidden", !known);
+  if (known) $("gchip").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>Узнали по лицу · ${esc(st.customer.name)}`;
 }
 function priceHtml(p) { return (p.old_price ? `<s>${p.old_price}</s>` : "") + money(p.price); }
-
-/* иконки позиций (контурные SVG) и тег «холодный / горячий» */
-const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const ICONS = {
-  hot:    SVG('<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3v3M12 3v3"/>'),
-  iced:   SVG('<path d="M6 7h12l-1.4 12.2a1.5 1.5 0 0 1-1.5 1.3H8.9a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M13 7l2-4h3"/><path d="M7.5 12h9"/>'),
-  matcha: SVG('<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14z"/><path d="M5 19l7-7"/>'),
-  pastry: SVG('<path d="M3 15c1-5 5-8 9-8s8 3 9 8c-1.5 1-3 1.5-4.500 1.500L12 12l-4.500 4.500C6 16.500 4.500 16 3 15z"/>'),
-  cake:   SVG('<path d="M4 20h16"/><path d="M5 20v-6h14v6"/><path d="M5 14c0-2 2-3 3.500-3S11 12 12 12s2-1 3.500-1S19 12 19 14"/><path d="M12 8V5"/>'),
-  sandwich: SVG('<path d="M4 11a8 5 0 0 1 16 0z"/><path d="M5 14h14"/><path d="M6 17h12l-1 3H7z"/>'),
-};
-const COLD = new Set(["icecoffee", "tonic", "lemonade", "icetea", "icematcha", "shake", "smoothie", "fresh"]);
-ICONS.plus = SVG('<circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/>');
-function iconOf(p) {
-  const n = p.name.toLowerCase();
-  if (/матч/.test(n)) return ICONS.matcha;
-  if (p.group === "extra") return ICONS.plus;
-  if (COLD.has(p.group)) return ICONS.iced;
-  if (p.category === "drink") return ICONS.hot;
-  if (/сэндвич/.test(n)) return ICONS.sandwich;
-  if (/чизкейк|кекс|хлеб/.test(n)) return ICONS.cake;
-  return ICONS.pastry;
-}
-function tagsOf(p) {
-  if (p.category !== "drink") return "";
-  const t = COLD.has(p.group) ? '<span class="tag cold">❄ холодный</span>' : '<span class="tag">♨ горячий</span>';
-  return t + (p.vol ? `<span class="tag">${p.vol}</span>` : "");
-}
 const WHY_ICON = [[/как обычно/i, "↻"], [/часто берёте/i, "★"], [/новинк/i, "✦"]];
 const whyIcon = t => (WHY_ICON.find(([re]) => re.test(t)) || [0, "◷"])[1];
 
-function renderSugg() {
-  $("suggTitle").textContent = st.customer ? "Для вас сегодня" : "Популярно сейчас";
-  $("sugg").innerHTML = st.sugg.drinks.map(d => `
-    <div class="tile sug ${d.is_usual ? "usual" : ""}" onclick="add(${d.product_id})">
-      ${d.badge ? `<span class="badge">${d.badge}</span>` : ""}
-      ${d.reason ? `<span class="why">${whyIcon(d.reason)} ${d.reason}</span>` : ""}
-      <div class="top"><span class="ico">${iconOf(prod(d.product_id))}</span><b>${d.name}</b></div>
-      <div class="foot"><span class="tags">${tagsOf(prod(d.product_id))}</span><span class="pr">${priceHtml(d)}</span></div></div>`).join("");
+function tileHtml(p, i, o = {}) {
+  const dt = p.diet || {status:"ok"}, blocked = dt.status === "blocked", a = art(p);
+  const m = /^(.*?)\s+(0,\d\sл)$/.exec(p.name), nm = m ? m[1] : p.name, vol = m ? m[2] : (p.vol || "");
+  const kind = p.category === "drink" ? (COLD.has(p.group) ? "холодный" : "горячий") : "";
+  const meta = blocked ? `<span class="warn">Не подходит: ${dt.conflicts.map(esc).join(", ")}</span>`
+             : dt.status === "swap" ? `<span class="swap">${esc(dt.note)}</span>` : [vol, kind].filter(Boolean).join(" · ");
+  const badge = o.badge ?? p.badge;
+  return `<div class="tile rise ${o.cls || ""} ${o.usual ? "usual" : ""} ${blocked ? "blocked" : ""}" style="--i:${Math.min(i, 14)};--tint:${a.tint}" onclick="add(${p.id})">
+    <div class="art">${badge ? `<span class="badge">${esc(badge)}</span>` : ""}${a.svg}</div>
+    <div class="body">${o.why ? `<span class="why">${whyIcon(o.why)} ${esc(o.why)}</span>` : ""}<div class="nm">${esc(nm)}</div><div class="meta">${meta}</div>
+      <div class="foot"><span class="pr">${priceHtml(p)}</span><span data-act="${p.id}"></span></div></div></div>`;
 }
+const actHtml = id => st.cart[id]
+  ? `<span class="step"><button aria-label="Меньше" onclick="event.stopPropagation();chg(${id},-1)">−</button><b>${st.cart[id]}</b><button aria-label="Больше" onclick="event.stopPropagation();chg(${id},1)">+</button></span>`
+  : `<button class="add" aria-label="Добавить">${PLUS}</button>`;
+function syncCards() {
+  document.querySelectorAll("[data-act]").forEach(el => { const id = +el.dataset.act; el.innerHTML = actHtml(id); el.closest(".tile").classList.toggle("inc", !!st.cart[id]); });
+}
+
 function renderMenu() {
   const have = new Set(st.products.map(p => p.group));
   const groups = st.groups.filter(g => have.has(g.key));
-  if (!have.has(st.tab)) st.tab = groups[0]?.key;
-  $("tabs").innerHTML = groups.map(g => `<button data-g="${g.key}" class="${g.key === st.tab ? "on" : ""}">${g.title}</button>`).join("");
-  $("menu").innerHTML = st.products.filter(p => p.group === st.tab).map(p => {
-    const dt = p.diet || {status:"ok"}, blocked = dt.status === "blocked";
-    return `<div class="tile ${blocked ? "blocked" : ""}" onclick="add(${p.id})">${p.badge ? `<span class="badge">${p.badge}</span>` : ""}
-      <div class="top"><span class="ico">${iconOf(p)}</span>
-        <div><b>${p.name}</b>${blocked ? `<br><span class="warn">Не подходит: ${dt.conflicts.join(", ")}</span>` : ""}${dt.status === "swap" ? `<br><span class="swap">${dt.note}</span>` : ""}</div></div>
-      <div class="foot"><span class="tags">${tagsOf(p)}</span><span class="pr">${priceHtml(p)}</span></div></div>`; }).join("");
+  const sugg = st.sugg.drinks.map(d => ({d, p: prod(d.product_id)})).filter(x => x.p);
+  let i = 0; const secs = [];
+  if (sugg.length) secs.push(`<section class="msec" id="sec-for" data-t="${st.customer ? "Для вас" : "Популярное"}"><h3 class="sec">${st.customer ? "для вас сегодня" : "популярно сейчас"}<span class="ai">ИИ-подборка</span></h3>
+    <div class="row feat">${sugg.map(({d, p}) => tileHtml(p, i++, {cls:"sug", usual:d.is_usual, why:d.reason, badge:d.badge})).join("")}</div></section>`);
+  for (const g of groups) {
+    secs.push(`<section class="msec" id="sec-${g.key}" data-t="${esc(g.title)}"><h3 class="sec">${esc(g.title)}${g.vol ? `<small>${esc(g.vol)}</small>` : ""}</h3>
+      <div class="row">${st.products.filter(p => p.group === g.key).map(p => tileHtml(p, i++)).join("")}</div></section>`);
+  }
+  $("sections").innerHTML = secs.join("");
+  $("tabs").innerHTML = [...document.querySelectorAll(".msec")].map(s => `<button data-s="${s.id}">${s.dataset.t}</button>`).join("");
+  syncCards(); spy();
 }
-$("tabs").onclick = e => { const b = e.target.closest("button"); if (b) { st.tab = b.dataset.g; renderMenu(); } };
+$("tabs").onclick = e => { const b = e.target.closest("button"); if (b) $("scroller").scrollTo({top: $(b.dataset.s).offsetTop - 8, behavior:"smooth"}); };
+function spy() {   // подсветка вкладки раздела, который сейчас на экране
+  const y = $("scroller").scrollTop + 90, secs = [...document.querySelectorAll(".msec")];
+  let cur = secs[0]?.id; secs.forEach(s => { if (s.offsetTop <= y) cur = s.id; });
+  document.querySelectorAll("#tabs button").forEach(b => { const on = b.dataset.s === cur;
+    if (on !== b.classList.contains("on")) { b.classList.toggle("on", on); if (on) b.scrollIntoView({inline:"center", block:"nearest", behavior:"smooth"}); } });
+}
+$("scroller").addEventListener("scroll", () => requestAnimationFrame(spy), {passive:true});
 
 /* ---------- корзина ---------- */
-function add(id) { if (prod(id)?.diet?.status === "blocked") return; st.cart[id] = (st.cart[id] || 0) + 1; renderCart(); }
+function add(id) { const p = prod(id); if (!p || p.diet?.status === "blocked") return; st.cart[id] = (st.cart[id] || 0) + 1; renderCart(); }
 function chg(id, d) { st.cart[id] = (st.cart[id] || 0) + d; if (st.cart[id] <= 0) delete st.cart[id]; renderCart(); }
 function sum() { return Object.entries(st.cart).reduce((s, [id, q]) => s + (prod(+id)?.price || 0) * q, 0); }
+function bump(el) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
 function renderCart() {
-  const ids = Object.keys(st.cart).map(Number);
-  $("lines").innerHTML = ids.length ? ids.map(id => `<div class="ln"><span class="n">${prod(id).name}</span>
-    <span class="q"><button onclick="chg(${id},-1)">−</button>${st.cart[id]}<button onclick="chg(${id},1)">+</button></span>
-    <b>${money(prod(id).price * st.cart[id])}</b></div>`).join("") : '<p style="color:var(--mute)">Выберите напиток слева</p>';
-  const t = sum(); $("total").textContent = money(t); $("pay").disabled = !ids.length; $("pay").style.opacity = ids.length ? 1 : .4;
-  $("bonusbox").innerHTML = st.customer ? `Бонусы: ${st.customer.bonus}. После оплаты вернётся ${Math.floor(t * 0.05)}.` : "Без карты бонусы не копятся.";
+  const ids = Object.keys(st.cart).map(Number), t = sum(), n = ids.reduce((s, id) => s + st.cart[id], 0);
+  $("lines").innerHTML = ids.length ? ids.map(id => { const p = prod(id), a = art(p);
+    return `<div class="ln" style="--tint:${a.tint}"><div class="th">${a.svg}</div><div class="n">${esc(p.name)}<small>${money(p.price)}</small></div>
+      <span class="step"><button aria-label="Меньше" onclick="chg(${id},-1)">−</button><b>${st.cart[id]}</b><button aria-label="Больше" onclick="chg(${id},1)">+</button></span></div>`; }).join("")
+    : '<div class="empty">Корзина пуста. Выберите напиток в меню</div>';
+  $("total").textContent = money(t); $("barTotal").textContent = money(t); $("barCnt").textContent = n;
+  $("pay").disabled = !ids.length; $("bar").classList.toggle("hidden", !ids.length);
+  if (ids.length) bump($("barTotal")); else closeSheet();
+  $("bonusbox").textContent = st.customer ? `Бонусы: ${st.customer.bonus}. После оплаты вернётся ${Math.floor(t * 0.05)}.` : "Без карты бонусы не копятся.";
+  syncCards(); renderTogether();
 }
+$("bar").onclick = openSheet; $("bar").onkeydown = e => { if (e.key === "Enter" || e.key === " ") openSheet(); };
+$("sheet").onclick = e => { if (e.target === $("sheet")) closeSheet(); };
+$("sheetX").onclick = closeSheet;
 $("cancel").onclick = reset;
 
-/* ---------- допродажа и оплата ---------- */
-$("pay").onclick = async () => {
-  const drink = Object.keys(st.cart).map(Number).find(id => prod(id)?.category === "drink");
-  if (!st.upsold && drink) {
-    st.upsold = true;
-    try {
-      const r = await api("/api/recommend", {customer_id: st.customer?.id ?? null, drink_id: drink, hour: st.ctx.hour});
-      const top = r.recommendations.find(x => !st.cart[x.product_id] && prod(x.product_id));
-      if (top) {
-        const p = prod(top.product_id); st.shown = [{product_id: top.product_id, probability: top.probability}];
-        modal(`<h2>К ${prod(drink).name.toLowerCase()} часто берут</h2><p style="font-size:24px;color:var(--ink);margin:6px 0">${p.name}</p>
-          <p>${top.reasons[0] ? toGuest(top.reasons[0]) : ""}</p>
-          <div style="font-size:26px;font-weight:800">${priceHtml(p)}</div>
-          <div class="btns"><button class="big" id="upY">Добавить</button><button class="big ghost" id="upN">Нет, спасибо</button></div>`);
-        $("upY").onclick = () => { add(top.product_id); closeModal(); payModal(); };
-        $("upN").onclick = () => { closeModal(); payModal(); };
-        return;
-      }
-    } catch (e) { /* без допродажи */ }
-  }
-  payModal();
-};
+/* «вместе вкуснее»: допродажа выпечки прямо в корзине (рекомендательная модель) */
 function toGuest(t) {  // причины сформулированы для бариста, киоск обращается к гостю напрямую
   t = t.replace("гость брал это", "Вы брали это").replace("чаще берёт", "Вы чаще берёте")
        .replace("с этим напитком часто берут", "С этим напитком часто берут").replace("новый гость: ", "");
   return t[0].toUpperCase() + t.slice(1);
 }
+async function loadTogether() {
+  const drink = Object.keys(st.cart).map(Number).find(id => prod(id)?.category === "drink");
+  if (!drink) { st.recs = []; st.recFor = null; return renderTogether(); }
+  if (st.recFor !== drink) {
+    st.recFor = drink; st.recs = [];
+    try {
+      const r = await api("/api/recommend", {customer_id: st.customer?.id ?? null, drink_id: drink, hour: st.ctx.hour});
+      st.recs = r.recommendations.filter(x => prod(x.product_id)).map(x => ({product_id:x.product_id, probability:x.probability, why: x.reasons?.[0] ? toGuest(x.reasons[0]) : ""}));
+    } catch (e) { st.recs = []; }
+  }
+  renderTogether();
+}
+function renderTogether() {
+  const list = st.recs.filter(r => !st.cart[r.product_id]);
+  list.forEach(r => { if (!(r.product_id in st.shown)) st.shown[r.product_id] = r.probability; });   // показали: учитываем в метрике принятия
+  $("together").classList.toggle("hidden", !list.length);
+  $("car").innerHTML = list.map(r => { const p = prod(r.product_id), a = art(p);
+    return `<div class="mini" style="--tint:${a.tint}"><div class="th">${a.svg}</div><div class="nm">${esc(p.name)}</div><div class="why2">${esc(r.why)}</div>
+      <div class="foot"><span class="pr">${priceHtml(p)}</span><button class="add" aria-label="Добавить" onclick="add(${p.id})">${PLUS}</button></div></div>`; }).join("");
+}
+
+/* ---------- оплата ---------- */
+$("pay").onclick = () => payModal();
 function payModal() {
   const useBonus = st.customer && st.customer.bonus > 0;
   modal(`<h2>К оплате: ${money(sum())}</h2>
     ${useBonus ? `<label class="c" style="font-size:18px"><input type="checkbox" id="redeem"> Списать бонусы (до ${Math.min(st.customer.bonus, sum())} ₸)</label>` : ""}
     <p>Демо-оплата, реальные платежи не проводятся.</p>
-    <div class="btns"><button class="big" data-m="kaspi">Kaspi QR</button><button class="big" data-m="card">Банковская карта</button>
+    <div class="btns"><button class="big" data-m="kaspi">Kaspi QR</button><button class="big dark" data-m="card">Банковская карта</button>
     <button class="big ghost" id="back">Назад</button></div>`);
   $("back").onclick = closeModal;
   document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => doPay(b.dataset.m));
@@ -324,19 +473,20 @@ async function doPay(method) {
   await new Promise(r => setTimeout(r, 2200));
   try {
     const items = Object.entries(st.cart).map(([id, qty]) => ({product_id: +id, qty}));
-    const r = await api("/api/checkout", {customer_id: st.customer?.id ?? null, items, redeem, shown: st.shown, apply_promos: true, source: "kiosk", ...demo()});
+    const r = await api("/api/checkout", {customer_id: st.customer?.id ?? null, items, redeem, shown: shownList(), apply_promos: true, source: "kiosk", ...demo()});
     modal(`<h2 class="ok">✔ Оплачено</h2><p style="margin:0">Ваш номер заказа</p>
-      <div style="font-size:84px;font-weight:800;line-height:1.1">${r.ticket}</div>
-      <p style="font-size:18px;color:var(--ink)">${st.customer ? st.customer.name + ", с" : "С"}ледите за номером на табло. Сумма: ${money(r.to_pay)}${r.customer ? `<br>Начислено бонусов: ${r.earned} · баланс ${r.customer.bonus}` : ""}</p>
+      <div style="font-size:84px;font-weight:800;line-height:1.1;color:var(--ink)">${r.ticket}</div>
+      <p style="font-size:18px;color:var(--ink)">${st.customer ? esc(st.customer.name) + ", с" : "С"}ледите за номером на табло. Сумма: ${money(r.to_pay)}${r.customer ? `<br>Начислено бонусов: ${r.earned} · баланс ${r.customer.bonus}` : ""}</p>
       <div class="btns"><button class="big" id="fin">Готово</button></div>`);
     $("fin").onclick = reset; setTimeout(() => { if (st.screen === "main") reset(); }, 10000);
-  } catch (e) { modal(`<h2>Ошибка оплаты</h2><p>${e.message}</p><div class="btns"><button class="big" onclick="closeModal()">Закрыть</button></div>`); }
+  } catch (e) { modal(`<h2>Ошибка оплаты</h2><p>${esc(e.message)}</p><div class="btns"><button class="big" onclick="closeModal()">Закрыть</button></div>`); }
 }
 
 /* ---------- гость и регистрация ---------- */
 function offerCard(scanId) {
   st.cool = true;
   modal(`<h2>Здравствуйте!</h2><p style="font-size:20px;color:var(--ink)">Мы вас ещё не знаем. Оформить бонусную карту по лицу за 5 секунд и сразу получить <b>200 бонусов</b>?</p>
+    <p style="font-size:15px">В следующий раз телефон не понадобится: вы войдёте по лицу.</p>
     <div class="btns"><button class="big" id="yes">Оформить карту</button><button class="big ghost" id="no">Продолжить без карты</button></div>`);
   $("no").onclick = () => startSession(null);
   $("yes").onclick = () => registerForm(scanId);
@@ -347,7 +497,7 @@ function registerForm(scanId) {
     <p style="margin:10px 0 0;font-size:15px">Есть аллергия или ограничения? (необязательно)</p>
     <div class="diets">${Object.entries(DIET).map(([k, v]) => `<label><input type="checkbox" class="rd" value="${k}">${v}</label>`).join("")}</div>
     <label class="c"><input type="checkbox" id="rc"><span>Я согласна на обработку биометрических данных. Хранится только числовой вектор лица, не фотография. Согласие можно отозвать в любой момент, вектор будет удалён.</span></label>
-    <p id="rerr" style="color:#a2261d;margin:6px 0 0"></p>
+    <p id="rerr" style="color:var(--bad);margin:6px 0 0"></p>
     <div class="btns"><button class="big" id="rok">Оформить</button><button class="big ghost" id="rno">Отмена</button></div>`);
   $("rno").onclick = reset;
   $("rok").onclick = async () => {
@@ -386,8 +536,8 @@ function camStop() {
   camUi();
 }
 function camUi() {
-  $("camBtn").textContent = st.camOn ? "⏹ Выключить камеру" : "📷 Включить камеру";
-  $("camBtn").classList.toggle("ghost", st.camOn);
+  $("camBtn").textContent = st.camOn ? "Выключить камеру" : "Включить камеру";
+  $("camBtn").classList.toggle("ghost", !!st.camOn);
 }
 $("camBtn").onclick = () => st.camOn ? camStop() : camStart();
 
@@ -403,14 +553,15 @@ $("dStranger").onclick = async () => onScan(await api("/api/simulate-scan", {}))
 
 async function init() {
   const s = await api("/api/state"); st.engine = s.engine;
-  if (s.demo) $("priv").textContent = "🧪 ДЕМО-ВЕРСИЯ: все данные вымышленные. Не вводите реальные имена, телефоны и фото.";
+  if (s.demo) $("priv").textContent = "ДЕМО-ВЕРСИЯ: все данные вымышленные. Не вводите реальные имена, телефоны и фото.";
   camUi();
   if (s.engine === "insightface") await camStart();   // в режиме симуляции камера включается кнопкой (только превью)
   if (s.engine === "simulated" || new URLSearchParams(location.search).has("demo")) {
     $("demo").classList.remove("hidden");
-    $("dGuest").innerHTML = (await api("/api/customers")).map(c => `<option value="${c.id}">${c.name} (#${c.id})</option>`).join("");
+    $("dGuest").innerHTML = (await api("/api/customers")).map(c => `<option value="${c.id}">${esc(c.name)} (#${c.id})</option>`).join("");
   }
-  setInterval(() => $("clock").textContent = new Date().toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"}) + " · киоск самообслуживания · демо", 15000);
+  const tick = () => $("clock").textContent = new Date().toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit"}) + " · киоск самообслуживания · демо";
+  tick(); setInterval(tick, 15000);
 }
 init();
 </script>
