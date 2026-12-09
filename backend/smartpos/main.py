@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from . import collect
 from . import context as ctxmod
 from . import diet as dietmod
+from . import menu as menumod
 from .db import DB_PATH, connect
 from .faces import FaceIndex, SimulatedEngine, make_engine
 from .recommender import Order, Recommender, daypart, load_orders
@@ -37,19 +38,15 @@ S = State()
 collect.engine_provider = lambda: S.engine
 
 
-def _ensure_seasonal_products() -> None:
-    """Сезонные напитки добавляются в уже существующую БД, не затрагивая историю чеков."""
+def _ensure_catalog() -> None:
+    """Меню Espresso Day записывается в уже существующую БД, история чеков сохраняется."""
     con = connect()
-    con.executemany(
-        "INSERT OR IGNORE INTO products (id,name,category,price,stock,hours_left) VALUES (?,?,?,?,?,NULL)",
-        [(9, "Тыквенный латте", "drink", 1800, 999), (10, "Новогодний раф", "drink", 1900, 999)],
-    )
-    con.commit()
+    menumod.ensure_catalog(con)
     con.close()
 
 
 def _train() -> None:
-    _ensure_seasonal_products()
+    _ensure_catalog()
     con = connect()
     food = [r["id"] for r in con.execute("SELECT id FROM products WHERE category='food'")]
     S.rec.fit(load_orders(con), food)
@@ -96,7 +93,13 @@ if DEMO_PASSWORD:
 
 # ---------- вспомогательное ----------
 def _products(con) -> dict[int, dict]:
-    return {r["id"]: dict(r) for r in con.execute("SELECT * FROM products")}
+    out = {}
+    for r in con.execute("SELECT * FROM products"):
+        p = dict(r)
+        m = menumod.META.get(p["id"])
+        p["group"], p["vol"] = (m.group, m.vol) if m else (p["category"], "")
+        out[p["id"]] = p
+    return out
 
 
 def _diet(con, cid: int | None) -> list[str]:
@@ -159,6 +162,7 @@ class SimScan(BaseModel):
 def state():
     con = connect()
     return {"engine": S.engine.name, "demo": DEMO, "products": list(_products(con).values()),
+            "groups": menumod.groups_payload(),
             "welcome_bonus": WELCOME_BONUS, "cashback": CASHBACK}
 
 
@@ -241,8 +245,9 @@ def kiosk_menu(date: str | None = None, hour: int | None = None, customer_id: in
         if not ctxmod.in_season(p["id"], ctx) or (p["category"] == "food" and p["stock"] <= 0):
             continue
         items.append({"id": p["id"], "name": p["name"], "category": p["category"], "stock": p["stock"],
+                      "group": p["group"], "vol": p["vol"],
                       **ctxmod.price_info(p, ctx), "diet": dietmod.check(p, diet)})
-    return {"context": ctx, "diet": diet, "products": items}
+    return {"context": ctx, "diet": diet, "products": items, "groups": menumod.groups_payload()}
 
 
 @app.post("/api/kiosk/suggest")

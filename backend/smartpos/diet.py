@@ -5,6 +5,8 @@
 рецептурам. В реальной кофейне их нужно заменить данными из технологических карт.
 """
 
+from .menu import DRINK_ALLERGENS, NO_PLANT_SWAP
+
 DIET_LABELS = {
     "milk": "молоко и лактоза",
     "gluten": "глютен",
@@ -16,11 +18,10 @@ DIET_LABELS = {
 # вегану недоступны и молочные продукты, и яйца
 VEGAN_EXCLUDES = {"milk", "eggs"}
 
-# product_id -> аллергены в позиции (демо-допущения, см. докстринг модуля)
+# product_id -> аллергены в позиции (демо-допущения, см. докстринг модуля).
+# Напитки и допы: menu.DRINK_ALLERGENS (по названиям позиций меню), выпечка: ниже.
 ALLERGENS: dict[int, set[str]] = {
-    1: set(), 2: set(),                                    # эспрессо, американо
-    3: {"milk"}, 4: {"milk"}, 5: {"milk"}, 6: {"milk"},    # капучино, латте, флэт уайт, раф
-    7: {"milk"}, 8: {"milk"}, 9: {"milk"}, 10: {"milk"},   # матча-латте, айс-латте, тыквенный латте, новогодний раф
+    **DRINK_ALLERGENS,
     11: {"gluten", "milk", "eggs"},                        # круассан
     12: {"gluten", "eggs", "nuts"},                        # морковный кекс
     13: {"gluten", "milk", "eggs"},                        # чизкейк
@@ -56,6 +57,6 @@ def check(product: dict, diet) -> dict:
     if not bad:
         return {"status": "ok", "conflicts": [], "note": None}
     names = [DIET_LABELS[t] for t in DIET_LABELS if t in bad]
-    if bad == {"milk"} and product["category"] == "drink":
+    if bad == {"milk"} and product["category"] == "drink" and product["id"] not in NO_PLANT_SWAP:
         return {"status": "swap", "conflicts": names, "note": PLANT_MILK_NOTE}
     return {"status": "blocked", "conflicts": names, "note": None}

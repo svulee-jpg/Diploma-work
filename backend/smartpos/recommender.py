@@ -34,16 +34,17 @@ class Order:
 
 
 def load_orders(con) -> list[Order]:
-    drinks = {r["id"] for r in con.execute("SELECT id FROM products WHERE category='drink'")}
+    cats = {r["id"]: r["category"] for r in con.execute("SELECT id, category FROM products")}
     by_id: dict[int, Order] = {}
     for r in con.execute("SELECT id, customer_id, ts FROM orders ORDER BY ts"):
         by_id[r["id"]] = Order(r["customer_id"], datetime.fromisoformat(r["ts"]), None)
     for r in con.execute("SELECT order_id, product_id FROM order_items"):
         o = by_id[r["order_id"]]
-        if r["product_id"] in drinks:
+        cat = cats.get(r["product_id"])
+        if cat == "drink":
             o.drink = r["product_id"]
-        else:
-            o.food.add(r["product_id"])
+        elif cat == "food":
+            o.food.add(r["product_id"])   # допы (category='extra') в рекомендациях не участвуют
     return sorted(by_id.values(), key=lambda o: o.ts)
 
 

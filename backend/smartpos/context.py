@@ -8,6 +8,7 @@ import math
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
+from . import menu
 from .recommender import daypart
 
 DAYPART_RU = {"morning": "утро", "day": "день", "evening": "вечер"}
@@ -25,9 +26,11 @@ HOLIDAYS = [
 ]
 HOLIDAY_WINDOW_DAYS = 7  # за сколько дней до праздника начинаем «подогревать»
 
-FESTIVE_DRINK = 10   # Новогодний раф
-PUMPKIN_DRINK = 9    # Тыквенный латте
-ICED_DRINK = 8       # Айс-латте
+FESTIVE_DRINK = menu.ID["Глинтвейн"]               # праздничный: зимой, особенно под Новый год
+PUMPKIN_DRINK = menu.ID["Вареная сгущенка-тыква"]  # осенняя новинка
+ICED_DRINK = menu.ID["Айс латте"]                  # летний happy hour
+MORNING_PROMO = menu.ID["Капучино 0,3 л"]          # утренняя акция
+MORNING_DRINKS = {i for n, i in menu.ID.items() if n.split(" 0,")[0] in ("Эспрессо", "Американо", "Флэт уайт")}
 SEASONAL = {PUMPKIN_DRINK: {"autumn"}, FESTIVE_DRINK: {"winter"}}  # вне сезона не показываем
 
 
@@ -60,7 +63,7 @@ def in_season(product_id: int, ctx: dict) -> bool:
 
 def promo_for(p: dict, ctx: dict) -> tuple[int, str] | None:
     """Акция на позицию в данном контексте: (процент скидки, подпись)."""
-    if p["id"] == 3 and ctx["daypart"] == "morning":
+    if p["id"] == MORNING_PROMO and ctx["daypart"] == "morning":
         return 15, "Утренняя акция −15%"
     if p["id"] == ICED_DRINK and ctx["season"] == "summer" and ctx["daypart"] == "day":
         return 20, "Летний happy hour −20%"
@@ -78,15 +81,15 @@ def price_info(p: dict, ctx: dict) -> dict:
 
 
 def _season_weight(drink_id: int, season: str) -> float:
-    if drink_id == ICED_DRINK:
+    if menu.is_cold(drink_id):   # айс кофе, лимонады, тоники и т. д.
         return {"summer": 1.0, "spring": 0.6, "autumn": 0.2, "winter": 0.05}[season]
     return {"summer": 0.4, "spring": 0.7, "autumn": 1.0, "winter": 1.0}[season]
 
 
 def _daypart_weight(drink_id: int, dp: str) -> float:
-    if drink_id in (1, 2, 5):            # эспрессо, американо, флэт уайт: утренние
+    if drink_id in MORNING_DRINKS:       # эспрессо, американо, флэт уайт: утренние
         return {"morning": 1.0, "day": 0.7, "evening": 0.4}[dp]
-    if drink_id == ICED_DRINK:
+    if menu.is_cold(drink_id):
         return {"morning": 0.5, "day": 1.0, "evening": 0.6}[dp]
     return {"morning": 0.8, "day": 0.8, "evening": 0.6}[dp]
 
@@ -143,7 +146,7 @@ def greeting(name: str | None, ctx: dict) -> dict:
     if h:
         sub = h["congrats"] if h["days_left"] == 0 else f"Скоро {h['name']}: через {h['days_left']} дн."
     elif ctx["season"] == "autumn":
-        sub = "Осень на дворе: пора тыквенного латте"
+        sub = "Осень на дворе: пора тёплых напитков с тыквой"
     elif ctx["season"] == "winter":
         sub = "Холодно на улице? Согреем кофе"
     elif ctx["season"] == "summer":

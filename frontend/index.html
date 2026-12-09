@@ -117,6 +117,7 @@
   <section>
     <div class="card">
       <h2>Меню</h2>
+      <select id="mgroup" style="margin-bottom:8px"></select>
       <div class="menu" id="menu"></div>
     </div>
     <div class="card">
@@ -144,12 +145,20 @@ async function api(path, opts) {
 }
 const post = (p, b) => api(p, {method:"POST", body:JSON.stringify(b)});
 
+let groups = [];
+function renderMenu() {
+  const g = $("mgroup").value;
+  $("menu").innerHTML = products.filter(p => p.group === g).map(p => `<button data-id="${p.id}">${p.name}<small>${money(p.price)}${
+    p.vol ? " · " + p.vol : ""}${p.category==="food" ? " · осталось " + p.stock : ""}</small></button>`).join("");
+}
+
 async function init() {
   const st = await api("/api/state");
   products = st.products; $("wb").textContent = st.welcome_bonus;
   $("engine").textContent = "движок: " + st.engine + " · демо на синтетических данных";
-  $("menu").innerHTML = products.map(p => `<button data-id="${p.id}">${p.name}<small>${money(p.price)}${
-    p.category==="food" ? " · осталось " + p.stock : ""}</small></button>`).join("");
+  groups = st.groups;
+  $("mgroup").innerHTML = groups.map(g => `<option value="${g.key}">${g.title}</option>`).join("");
+  $("mgroup").onchange = renderMenu; renderMenu();
   $("menu").onclick = e => { const b = e.target.closest("button"); if (b) add(+b.dataset.id); };
   const cs = await api("/api/customers");
   $("guest").innerHTML = cs.map(c => `<option value="${c.id}">${c.name} (#${c.id})</option>`).join("");
@@ -297,7 +306,7 @@ $("pay").onclick = async () => {
     $("receipt").textContent = `Оплачено ${money(r.to_pay)}` + (r.customer ? ` · списано ${r.redeemed}, начислено ${r.earned}, баланс ${r.customer.bonus}` : "");
     if (r.customer) { customer = r.customer; showProfile(); }
     cart = {}; $("redeem").checked = false; render();
-    products = (await api("/api/state")).products;
+    products = (await api("/api/state")).products; renderMenu();
   } catch (e) { $("receipt").textContent = e.message; }
 };
 init();

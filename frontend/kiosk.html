@@ -17,14 +17,17 @@
   button.big { font-size:22px; padding:18px 30px; border-radius:18px; }
   .brand { position:fixed; top:0; left:0; right:0; background:var(--brand); color:var(--cream); padding:12px 26px;
            display:flex; align-items:center; justify-content:space-between; z-index:5; }
-  .brand b { font-size:22px; letter-spacing:.04em; } .brand small { opacity:.7; }
+  .brand small { opacity:.7; }
+  /* логотип Espresso Day: надпись + красный знак вместо «О» (воссоздан в SVG, не оригинальный файл) */
+  .logo { display:flex; align-items:center; font-weight:800; font-size:26px; letter-spacing:.03em; line-height:1; color:var(--cream); height:40px; }
+  .logo svg { height:40px; width:25px; margin:0 3px 0 4px; fill:none; stroke:#e8352b; stroke-width:3.6; stroke-linejoin:round; flex:none; }
   .brand::after { content:""; position:absolute; left:0; right:0; bottom:-12px; height:12px; border-top:2px solid var(--sand);
                   background:var(--bg) url(/static/leopard.jpg) center 30%/cover; }
   .screen { position:absolute; inset:64px 0 0 0; padding:22px 26px; }
 
   /* idle */
   #idle { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:18px; }
-  .lens { width:300px; height:300px; border-radius:50%; overflow:hidden; border:8px solid var(--brand); background:#000;
+  .lens { flex:none; width:min(300px,34vh); height:min(300px,34vh); border-radius:50%; overflow:hidden; border:8px solid var(--brand); background:#000;
           box-shadow:0 0 0 6px var(--sand), 0 10px 30px rgba(0,0,0,.4); position:relative; }
   .lens video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
   .lens.pulse { animation:pulse 2s infinite; }
@@ -49,6 +52,7 @@
   .tile .foot { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; }
   .ico { flex:none; width:46px; height:46px; border-radius:14px; background:var(--soft); color:var(--accent); display:flex; align-items:center; justify-content:center; }
   .ico svg { width:26px; height:26px; }
+  .tags { display:flex; flex-wrap:wrap; gap:4px; }
   .tag { display:inline-block; font-size:12px; color:var(--mute); background:var(--soft); border-radius:999px; padding:2px 9px; }
   .tag.cold { background:#dcebf2; color:#2a5a73; }
   /* «Для вас сегодня»: главный блок экрана */
@@ -69,7 +73,10 @@
   .diets label { background:var(--soft); border-radius:999px; padding:6px 14px; font-size:15px; cursor:pointer; }
   .diets input { margin-right:6px; }
   .badge { position:absolute; top:-9px; right:12px; background:var(--accent); color:#fff; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:700; }
-  .tabs { display:flex; gap:8px; margin:14px 0 8px; } .tabs button { background:rgba(255,248,234,.92); color:var(--ink); } .tabs button.on { background:var(--brand); color:var(--cream); }
+  .tabs { display:flex; gap:8px; margin:14px 0 10px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tabs button { flex:none; white-space:nowrap; background:var(--card); color:var(--ink); border:2px solid var(--line); padding:10px 18px; }
+  .tabs button.on { background:var(--brand); color:var(--cream); border-color:var(--brand); }
 
   /* cart */
   .cart { background:var(--card); border-radius:20px; padding:18px; display:flex; flex-direction:column; box-shadow:0 3px 14px rgba(16,15,14,.25); max-height:100%; }
@@ -102,7 +109,10 @@
 </style>
 </head>
 <body>
-<div class="brand"><b>☕ ESPRESSO DAY</b><small id="clock">киоск самообслуживания · демо</small></div>
+<div class="brand">
+  <div class="logo" role="img" aria-label="Espresso Day"><span>ESPRESS</span><svg viewBox="0 0 30 48" aria-hidden="true"><circle cx="15" cy="9" r="6" /><path d="M4 23h22v4a11 11 0 0 1-22 0z" /></svg><span>DAY</span></div>
+  <small id="clock">киоск самообслуживания · демо</small>
+</div>
 
 <!-- 1. ожидание -->
 <section class="screen" id="idle">
@@ -122,7 +132,7 @@
       <h3><span id="suggTitle">Для вас сегодня</span><span class="ai">ИИ-подборка</span></h3>
       <div class="row feat" id="sugg"></div>
     </div>
-    <div class="tabs"><button id="tabD" class="on">Напитки</button><button id="tabF" class="ghost">Выпечка и десерты</button></div>
+    <div class="tabs" id="tabs"></div>
     <div class="row" id="menu"></div>
     <div style="height:30px"></div>
   </div>
@@ -156,7 +166,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const money = n => n.toLocaleString("ru-RU") + " ₸";
-const st = {screen:"idle", customer:null, cart:{}, products:[], ctx:null, tab:"drink", engine:null, busy:false, cool:false,
+const st = {screen:"idle", customer:null, cart:{}, products:[], ctx:null, tab:"coffee", groups:[], engine:null, busy:false, cool:false,
             upsold:false, shown:[], idleTimer:null, scanning:false};
 
 async function api(path, body) {
@@ -182,7 +192,7 @@ function reset() {
 
 /* ---------- старт сессии ---------- */
 async function startSession(customer) {
-  st.customer = customer; st.cart = {}; st.upsold = false; st.shown = []; st.tab = "drink";
+  st.customer = customer; st.cart = {}; st.upsold = false; st.shown = []; st.tab = "coffee";
   closeModal(); show("main"); await refresh(); touch();
 }
 async function refresh() {
@@ -190,7 +200,7 @@ async function refresh() {
   const [m, s] = await Promise.all([
     api(`/api/kiosk/menu?${new URLSearchParams(Object.fromEntries(Object.entries({...d, customer_id: st.customer?.id ?? null}).filter(([,v]) => v !== null)))}`),
     api("/api/kiosk/suggest", {customer_id: st.customer?.id ?? null, ...d})]);
-  st.products = m.products; st.ctx = m.context; st.sugg = s;
+  st.products = m.products; st.groups = m.groups; st.ctx = m.context; st.sugg = s;
   renderHero(); renderSugg(); renderMenu(); renderCart();
 }
 function renderHero() {
@@ -214,16 +224,23 @@ const ICONS = {
   cake:   SVG('<path d="M4 20h16"/><path d="M5 20v-6h14v6"/><path d="M5 14c0-2 2-3 3.500-3S11 12 12 12s2-1 3.500-1S19 12 19 14"/><path d="M12 8V5"/>'),
   sandwich: SVG('<path d="M4 11a8 5 0 0 1 16 0z"/><path d="M5 14h14"/><path d="M6 17h12l-1 3H7z"/>'),
 };
-function iconOf(name, cat) {
-  const n = name.toLowerCase();
-  if (/айс/.test(n)) return ICONS.iced;
+const COLD = new Set(["icecoffee", "tonic", "lemonade", "icetea", "icematcha", "shake", "smoothie", "fresh"]);
+ICONS.plus = SVG('<circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/>');
+function iconOf(p) {
+  const n = p.name.toLowerCase();
   if (/матч/.test(n)) return ICONS.matcha;
-  if (cat === "drink") return ICONS.hot;
+  if (p.group === "extra") return ICONS.plus;
+  if (COLD.has(p.group)) return ICONS.iced;
+  if (p.category === "drink") return ICONS.hot;
   if (/сэндвич/.test(n)) return ICONS.sandwich;
   if (/чизкейк|кекс|хлеб/.test(n)) return ICONS.cake;
   return ICONS.pastry;
 }
-const tagOf = (name, cat) => cat !== "drink" ? "" : /айс/i.test(name) ? '<span class="tag cold">❄ холодный</span>' : '<span class="tag">♨ горячий</span>';
+function tagsOf(p) {
+  if (p.category !== "drink") return "";
+  const t = COLD.has(p.group) ? '<span class="tag cold">❄ холодный</span>' : '<span class="tag">♨ горячий</span>';
+  return t + (p.vol ? `<span class="tag">${p.vol}</span>` : "");
+}
 const WHY_ICON = [[/как обычно/i, "↻"], [/часто берёте/i, "★"], [/новинк/i, "✦"]];
 const whyIcon = t => (WHY_ICON.find(([re]) => re.test(t)) || [0, "◷"])[1];
 
@@ -233,20 +250,22 @@ function renderSugg() {
     <div class="tile sug ${d.is_usual ? "usual" : ""}" onclick="add(${d.product_id})">
       ${d.badge ? `<span class="badge">${d.badge}</span>` : ""}
       ${d.reason ? `<span class="why">${whyIcon(d.reason)} ${d.reason}</span>` : ""}
-      <div class="top"><span class="ico">${iconOf(d.name, "drink")}</span><b>${d.name}</b></div>
-      <div class="foot">${tagOf(d.name, "drink")}<span class="pr">${priceHtml(d)}</span></div></div>`).join("");
+      <div class="top"><span class="ico">${iconOf(prod(d.product_id))}</span><b>${d.name}</b></div>
+      <div class="foot"><span class="tags">${tagsOf(prod(d.product_id))}</span><span class="pr">${priceHtml(d)}</span></div></div>`).join("");
 }
 function renderMenu() {
-  $("tabD").className = st.tab === "drink" ? "on" : "ghost"; $("tabF").className = st.tab === "food" ? "on" : "ghost";
-  $("menu").innerHTML = st.products.filter(p => p.category === st.tab).map(p => {
+  const have = new Set(st.products.map(p => p.group));
+  const groups = st.groups.filter(g => have.has(g.key));
+  if (!have.has(st.tab)) st.tab = groups[0]?.key;
+  $("tabs").innerHTML = groups.map(g => `<button data-g="${g.key}" class="${g.key === st.tab ? "on" : ""}">${g.title}</button>`).join("");
+  $("menu").innerHTML = st.products.filter(p => p.group === st.tab).map(p => {
     const dt = p.diet || {status:"ok"}, blocked = dt.status === "blocked";
     return `<div class="tile ${blocked ? "blocked" : ""}" onclick="add(${p.id})">${p.badge ? `<span class="badge">${p.badge}</span>` : ""}
-      <div class="top"><span class="ico">${iconOf(p.name, p.category)}</span>
+      <div class="top"><span class="ico">${iconOf(p)}</span>
         <div><b>${p.name}</b>${blocked ? `<br><span class="warn">Не подходит: ${dt.conflicts.join(", ")}</span>` : ""}${dt.status === "swap" ? `<br><span class="swap">${dt.note}</span>` : ""}</div></div>
-      <div class="foot">${tagOf(p.name, p.category)}<span class="pr">${priceHtml(p)}</span></div></div>`; }).join("");
+      <div class="foot"><span class="tags">${tagsOf(p)}</span><span class="pr">${priceHtml(p)}</span></div></div>`; }).join("");
 }
-$("tabD").onclick = () => { st.tab = "drink"; renderMenu(); };
-$("tabF").onclick = () => { st.tab = "food"; renderMenu(); };
+$("tabs").onclick = e => { const b = e.target.closest("button"); if (b) { st.tab = b.dataset.g; renderMenu(); } };
 
 /* ---------- корзина ---------- */
 function add(id) { if (prod(id)?.diet?.status === "blocked") return; st.cart[id] = (st.cart[id] || 0) + 1; renderCart(); }

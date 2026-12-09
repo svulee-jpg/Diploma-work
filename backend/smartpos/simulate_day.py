@@ -9,6 +9,7 @@ import random
 from datetime import datetime, timedelta
 
 from . import context as ctxmod
+from . import menu
 from .db import connect
 from .recommender import Recommender, daypart, load_orders
 
@@ -44,8 +45,11 @@ def simulate(days: int = 7, per_day: int = 45, seed: int = 11, offset: int = 0) 
             cid = rnd.choice(customers) if rnd.random() < 0.7 else None
             ctx = ctxmod.make_context(ts.date().isoformat(), h)
             hist = hist_by.get(cid, [])
-            drink = ctxmod.suggest_drinks(hist, ctx, prods, rec.p_drink)[0]["product_id"] if rnd.random() < 0.8 else \
-                rnd.choice([i for i, p in prods.items() if p["category"] == "drink" and ctxmod.in_season(i, ctx)])
+            if rnd.random() < 0.8:
+                drink = ctxmod.suggest_drinks(hist, ctx, prods, rec.p_drink)[0]["product_id"]
+            else:   # случайный выбор взвешен популярностью позиций меню
+                pool = [i for i, p in prods.items() if p["category"] == "drink" and ctxmod.in_season(i, ctx)]
+                drink = rnd.choices(pool, [menu.popularity().get(i, 0.4) for i in pool])[0]
             items = [drink]
             recs = rec.recommend(hist, drink, h, prods, ts, top_k=1)
             shown = recs[0] if recs else None
