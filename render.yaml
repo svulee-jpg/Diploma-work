@@ -1,13 +1,13 @@
 # Blueprint для Render.com: публичная демо-версия (симуляция лиц, вымышленные данные)
 services:
   - type: web
-    name: espresso-day-smartpos
+    name: smart-pos-demo
     runtime: python
     plan: free
     rootDir: backend
     buildCommand: pip install -r requirements-demo.txt
     startCommand: uvicorn smartpos.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /healthz   # открытый адрес без данных (остальное закрыто паролем)
+    healthCheckPath: /healthz   # открытый адрес без данных
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
@@ -15,5 +15,4 @@ services:
         value: "1"
       - key: SMARTPOS_FACE_ENGINE
         value: simulated
-      - key: SMARTPOS_DEMO_PASSWORD   # задайте пароль в панели Render (Environment), он не хранится в git
-        sync: false
+      # Пароль не задан: демо открыто всем. Чтобы закрыть, добавьте SMARTPOS_DEMO_PASSWORD в панели Render (Environment).
