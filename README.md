@@ -34,8 +34,8 @@
 
 | Где | Ссылка | Когда работает |
 |---|---|---|
-| **Онлайн-демо** (киоск) | _адрес сервиса из панели Render, добавить сюда_ | любой человек, без пароля; первое открытие после простоя около минуты |
-| Первый запуск на Render | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/svulee-jpg/Diploma-work) | один раз, если сервиса ещё нет: войти через GitHub и нажать Apply |
+| **Онлайн-демо** (киоск) | [espresso-day-smartpos.onrender.com/kiosk](https://espresso-day-smartpos.onrender.com/kiosk) | любой человек, без пароля; первое открытие после простоя около минуты |
+| Первый запуск на Render | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/svulee-jpg/Diploma-work) | только если сервис пропал или нужен новый: войти через GitHub и нажать Apply |
 | Локально, с камерой | [localhost:8010/kiosk](http://localhost:8010/kiosk) | пока запущен сервер (см. «Запуск» ниже) |
 
 Онлайн-демо работает в режиме симуляции лиц на вымышленных данных (реальная камера только локально); бесплатный тариф Render засыпает. Подробности: [docs/DEPLOY.md](docs/DEPLOY.md).

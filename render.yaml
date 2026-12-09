@@ -1,7 +1,7 @@
 # Blueprint для Render.com: публичная демо-версия (симуляция лиц, вымышленные данные)
 services:
   - type: web
-    name: smart-pos-demo
+    name: espresso-day-smartpos
     runtime: python
     plan: free
     rootDir: backend
