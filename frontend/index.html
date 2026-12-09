@@ -60,6 +60,7 @@
     <div class="card">
       <h2>1 · Идентификация гостя</h2>
       <div class="status" id="status">Ожидание гостя у кассы</div>
+      <button id="camBtn" style="margin-top:8px">📷 Включить камеру</button>
       <div id="camera" class="hidden">
         <video id="cam" autoplay playsinline muted style="width:100%;border-radius:8px;background:#000;margin-top:8px"></video>
       </div>
@@ -162,14 +163,33 @@ let cameraMode = false;
 async function startCamera() {
   cameraMode = true;
   $("simbox").classList.add("hidden"); $("stranger").classList.add("hidden");
-  $("camera").classList.remove("hidden"); $("scan").textContent = "Снять кадр и распознать";
-  try {
-    $("cam").srcObject = await navigator.mediaDevices.getUserMedia({video: {width: 640, height: 480}, audio: false});
-  } catch (e) { setStatus("Нет доступа к камере: " + e.message, "new"); }
+  $("scan").textContent = "Снять кадр и распознать";
+  await camOn();
 }
+
+let camStream = null;
+function camUi() {
+  const on = !!camStream;
+  $("camBtn").textContent = on ? "⏹ Выключить камеру" : "📷 Включить камеру";
+  $("camBtn").classList.toggle("ghost", on);
+  $("camera").classList.toggle("hidden", !on);
+}
+async function camOn() {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({video: {width: 640, height: 480}, audio: false});
+    $("cam").srcObject = camStream;
+  } catch (e) { camStream = null; setStatus("Нет доступа к камере: " + e.message, "new"); }
+  camUi();
+}
+function camOff() {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; $("cam").srcObject = null; camUi();
+}
+$("camBtn").onclick = () => camStream ? camOff() : camOn();
 
 async function captureScan() {
   const v = $("cam");
+  if (!camStream) throw new Error("Камера выключена: нажмите «Включить камеру»");
   if (!v.videoWidth) throw new Error("Камера ещё не готова");
   const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
   c.getContext("2d").drawImage(v, 0, 0);

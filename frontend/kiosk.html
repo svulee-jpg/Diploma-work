@@ -94,6 +94,8 @@
   <div class="lens pulse"><video id="cam" autoplay playsinline muted class="hidden"></video><div class="ph" id="ph">🙂</div></div>
   <h1>Подойдите ближе: мы вас узнаем</h1>
   <p>Камера узнаёт только зарегистрированных гостей. Кадры не сохраняются.</p>
+  <p id="camMsg" style="color:#a33;min-height:1.2em"></p>
+  <button class="big" id="camBtn">📷 Включить камеру</button>
   <button class="big ghost" id="asGuest">Заказать без распознавания</button>
 </section>
 
@@ -302,8 +304,31 @@ async function captureScan() {
   if (!r.ok) throw new Error("no face"); return r.json();
 }
 function onScan(r) { r.matched ? startSession(r.customer) : offerCard(r.scan_id); }
+async function camStart() {
+  $("camMsg").textContent = "";
+  try {
+    st.stream = await navigator.mediaDevices.getUserMedia({video:{width:640, height:480}, audio:false});
+    $("cam").srcObject = st.stream;
+    $("cam").classList.remove("hidden"); $("ph").classList.add("hidden");
+    st.camOn = true;
+  } catch (e) { $("camMsg").textContent = "Нет доступа к камере: " + e.message; st.camOn = false; }
+  camUi();
+}
+function camStop() {
+  if (st.stream) st.stream.getTracks().forEach(t => t.stop());
+  st.stream = null; st.camOn = false;
+  $("cam").srcObject = null;
+  $("cam").classList.add("hidden"); $("ph").classList.remove("hidden");
+  camUi();
+}
+function camUi() {
+  $("camBtn").textContent = st.camOn ? "⏹ Выключить камеру" : "📷 Включить камеру";
+  $("camBtn").classList.toggle("ghost", st.camOn);
+}
+$("camBtn").onclick = () => st.camOn ? camStop() : camStart();
+
 setInterval(async () => {
-  if (st.engine !== "insightface" || st.screen !== "idle" || st.cool || st.scanning || !$("modal").classList.contains("hidden")) return;
+  if (!st.camOn || st.engine !== "insightface" || st.screen !== "idle" || st.cool || st.scanning || !$("modal").classList.contains("hidden")) return;
   st.scanning = true;
   try { onScan(await captureScan()); } catch (e) { /* лица нет в кадре: ждём */ } finally { st.scanning = false; }
 }, 1500);
@@ -315,12 +340,8 @@ $("dStranger").onclick = async () => onScan(await api("/api/simulate-scan", {}))
 async function init() {
   const s = await api("/api/state"); st.engine = s.engine;
   if (s.demo) $("priv").textContent = "🧪 ДЕМО-ВЕРСИЯ: все данные вымышленные. Не вводите реальные имена, телефоны и фото.";
-  if (s.engine === "insightface") {
-    try {
-      $("cam").srcObject = await navigator.mediaDevices.getUserMedia({video:{width:640, height:480}, audio:false});
-      $("cam").classList.remove("hidden"); $("ph").classList.add("hidden");
-    } catch (e) { $("idle").querySelector("p").textContent = "Нет доступа к камере: " + e.message; }
-  }
+  camUi();
+  if (s.engine === "insightface") await camStart();   // в режиме симуляции камера включается кнопкой (только превью)
   if (s.engine === "simulated" || new URLSearchParams(location.search).has("demo")) {
     $("demo").classList.remove("hidden");
     $("dGuest").innerHTML = (await api("/api/customers")).map(c => `<option value="${c.id}">${c.name} (#${c.id})</option>`).join("");
