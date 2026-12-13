@@ -1,6 +1,9 @@
-"""FastAPI-бэкенд Smart POS: идентификация гостя, карточка, подсказки ИИ, регистрация, оплата."""
+"""FastAPI-бэкенд Smart POS: идентификация гостя, карточка, подсказки ИИ, регистрация, оплата, склад."""
+import base64
+import hmac
 import json
 import os
+import re
 import secrets
 from collections import defaultdict
 from contextlib import asynccontextmanager
@@ -8,14 +11,15 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import collect
 from . import context as ctxmod
 from . import diet as dietmod
+from . import inventory
 from . import menu as menumod
 from .db import DB_PATH, connect
 from .faces import FaceIndex, SimulatedEngine, make_engine
@@ -25,6 +29,11 @@ DEMO = os.environ.get("SMARTPOS_DEMO") == "1"   # публичная демо-в
 WELCOME_BONUS = 200
 CASHBACK = 0.05
 FRONTEND = Path(__file__).resolve().parent.parent.parent / "frontend"
+PUBLIC_URL = os.environ.get("SMARTPOS_PUBLIC_URL", "").rstrip("/")   # адрес, по которому сервер виден с телефона гостя
+STAFF_PASSWORD = os.environ.get("SMARTPOS_STAFF_PASSWORD")            # если задан, экраны и данные кофейни под паролем
+STAFF_PATHS = ("/staff", "/barista", "/queue", "/dashboard", "/api/queue", "/api/orders", "/api/stock",
+               "/api/dashboard", "/api/metrics", "/api/customers")
+MAX_PHOTO = 8 * 1024 * 1024
 
 
 class State:
@@ -42,6 +51,7 @@ def _ensure_catalog() -> None:
     """Меню Espresso Day записывается в уже существующую БД, история чеков сохраняется."""
     con = connect()
     menumod.ensure_catalog(con)
+    inventory.ensure(con)
     con.close()
 
 
@@ -70,25 +80,30 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Smart POS & Loyalty", lifespan=lifespan)
 
 DEMO_PASSWORD = os.environ.get("SMARTPOS_DEMO_PASSWORD")
-if DEMO_PASSWORD:
-    @app.middleware("http")
-    async def demo_password(request, call_next):
-        """Публичное демо закрыто паролем (HTTP Basic): логин любой, пароль из SMARTPOS_DEMO_PASSWORD."""
-        import base64
-        import hmac
-        if request.url.path == "/healthz":   # проверка живости для хостинга: данных не отдаёт, пароль не нужен
-            return await call_next(request)
-        ok = False
-        header = request.headers.get("authorization", "")
-        if header.startswith("Basic "):
-            try:
-                _user, _, pw = base64.b64decode(header[6:]).decode().partition(":")
-                ok = hmac.compare_digest(pw, DEMO_PASSWORD)
-            except Exception:
-                ok = False
-        if not ok:
-            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Smart POS demo"'})
-        return await call_next(request)
+
+
+def _password_ok(request: Request, password: str) -> bool:
+    header = request.headers.get("authorization", "")
+    if not header.startswith("Basic "):
+        return False
+    try:
+        _user, _, pw = base64.b64decode(header[6:]).decode().partition(":")
+        return hmac.compare_digest(pw.encode(), password.encode())
+    except Exception:
+        return False
+
+
+@app.middleware("http")
+async def passwords(request: Request, call_next):
+    """HTTP Basic (логин любой): SMARTPOS_DEMO_PASSWORD закрывает всё демо, SMARTPOS_STAFF_PASSWORD только кофейню."""
+    path = request.url.path
+    if path != "/healthz":   # проверка живости для хостинга: данных не отдаёт, пароль не нужен
+        if DEMO_PASSWORD:
+            if not _password_ok(request, DEMO_PASSWORD):
+                return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Smart POS demo"'})
+        elif STAFF_PASSWORD and path.startswith(STAFF_PATHS) and not _password_ok(request, STAFF_PASSWORD):
+            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Smart POS staff"'})
+    return await call_next(request)
 
 
 # ---------- вспомогательное ----------
@@ -108,6 +123,16 @@ def _diet(con, cid: int | None) -> list[str]:
         return []
     row = con.execute("SELECT diet FROM customers WHERE id=?", (cid,)).fetchone()
     return json.loads(row["diet"]) if row and row["diet"] else []
+
+
+def _plant_milk(prods: dict[int, dict], diet: list[str], pids) -> set[int]:
+    """Какие из позиций этому гостю нужно готовить на растительном молоке."""
+    return {pid for pid in pids if dietmod.check(prods[pid], diet)["status"] == "swap"}
+
+
+def _out_of_stock(have: dict[str, float], prods: dict[int, dict], diet: list[str], pid: int) -> bool:
+    need = inventory.requirements([(pid, 1)], _plant_milk(prods, diet, [pid]))
+    return bool(inventory.missing(have, need))
 
 
 def _history(con, cid: int) -> list[Order]:
@@ -163,7 +188,7 @@ def state():
     con = connect()
     return {"engine": S.engine.name, "demo": DEMO, "products": list(_products(con).values()),
             "groups": menumod.groups_payload(),
-            "welcome_bonus": WELCOME_BONUS, "cashback": CASHBACK}
+            "welcome_bonus": WELCOME_BONUS, "cashback": CASHBACK, "staff_protected": bool(STAFF_PASSWORD)}
 
 
 @app.get("/api/customers")
@@ -240,13 +265,15 @@ def kiosk_menu(date: str | None = None, hour: int | None = None, customer_id: in
     con = connect()
     ctx = ctxmod.make_context(date, hour)
     diet = _diet(con, customer_id)
+    prods, have = _products(con), inventory.levels(con)
     items = []
-    for p in _products(con).values():
+    for p in prods.values():
         if not ctxmod.in_season(p["id"], ctx) or (p["category"] == "food" and p["stock"] <= 0):
             continue
         items.append({"id": p["id"], "name": p["name"], "category": p["category"], "stock": p["stock"],
                       "group": p["group"], "vol": p["vol"],
-                      **ctxmod.price_info(p, ctx), "diet": dietmod.check(p, diet)})
+                      **ctxmod.price_info(p, ctx), "diet": dietmod.check(p, diet),
+                      "out": _out_of_stock(have, prods, diet, p["id"])})
     return {"context": ctx, "diet": diet, "products": items, "groups": menumod.groups_payload()}
 
 
@@ -262,15 +289,41 @@ def kiosk_suggest(body: KioskReq):
         hist = _history(con, body.customer_id)
     prods = _products(con)
     diet = _diet(con, body.customer_id)
-    drinks = []
+    drinks, have = [], inventory.levels(con)
     for d in ctxmod.suggest_drinks(hist, ctx, prods, S.rec.p_drink, top_k=len(prods)):
         chk = dietmod.check(prods[d["product_id"]], diet)
         if chk["status"] == "blocked":
             continue   # то, что гостю нельзя, не предлагаем вообще
+        if _out_of_stock(have, prods, diet, d["product_id"]):
+            continue   # и то, что сейчас не из чего приготовить
         if chk["status"] == "swap":
             d["reason"] = f'{d["reason"]} · {chk["note"]}' if d["reason"] else chk["note"]
         drinks.append(d)
     return {"context": ctx, "greeting": ctxmod.greeting(name, ctx), "drinks": drinks[:3]}
+
+
+def _clean_name(name: str) -> str:
+    """Имя показывается на экранах кофейни: без разметки и не длиннее 40 знаков."""
+    name = " ".join(name.split())
+    if not name or len(name) > 40 or re.search(r'[<>&"`]', name):
+        raise HTTPException(400, "Введите имя: до 40 букв, без специальных знаков")
+    return name
+
+
+def _digits(phone: str) -> str:
+    d = re.sub(r"\D", "", phone or "")
+    return "7" + d[1:] if len(d) == 11 and d.startswith("8") else d
+
+
+def _create_customer(con, name: str, phone: str, diet: list[str], vec: np.ndarray) -> int:
+    cur = con.execute(
+        "INSERT INTO customers (name,phone,consent,bonus,prefs,diet,created_at) VALUES (?,?,1,?,?,?,?)",
+        (name, phone, WELCOME_BONUS, "[]", json.dumps(dietmod.normalize(diet)), datetime.now().isoformat()),
+    )
+    con.execute("INSERT INTO embeddings VALUES (?,?)", (cur.lastrowid, vec.astype("float32").tobytes()))
+    con.commit()
+    S.index.rebuild(con)
+    return cur.lastrowid
 
 
 class Register(BaseModel):
@@ -285,19 +338,76 @@ class Register(BaseModel):
 def register(body: Register):
     if not body.consent:
         raise HTTPException(400, "Без согласия на обработку биометрии регистрация невозможна")
+    name = _clean_name(body.name)
     vec = S.scans.pop(body.scan_id, None)
     if vec is None:
         raise HTTPException(404, "Снимок не найден или устарел: распознайте гостя заново")
     con = connect()
-    cur = con.execute(
-        "INSERT INTO customers (name,phone,consent,bonus,prefs,diet,created_at) VALUES (?,?,1,?,?,?,?)",
-        (body.name.strip(), body.phone.strip(), WELCOME_BONUS, "[]",
-         json.dumps(dietmod.normalize(body.diet)), datetime.now().isoformat()),
-    )
-    con.execute("INSERT INTO embeddings VALUES (?,?)", (cur.lastrowid, vec.astype("float32").tobytes()))
-    con.commit()
-    S.index.rebuild(con)
-    return customer_view(con, cur.lastrowid)
+    return customer_view(con, _create_customer(con, name, body.phone.strip(), body.diet, vec))
+
+
+@app.post("/api/join")
+async def join(name: str = Form(...), phone: str = Form(...), consent: bool = Form(False),
+               diet: str = Form(""), image: UploadFile | None = File(None)):
+    """Регистрация с телефона гостя: селфи -> вектор лица. Само фото не сохраняется."""
+    if not consent:
+        raise HTTPException(400, "Без согласия на обработку биометрии регистрация невозможна")
+    name = _clean_name(name)
+    digits = _digits(phone)
+    if not 10 <= len(digits) <= 15:
+        raise HTTPException(400, "Проверьте номер телефона")
+    con = connect()
+    # номер без SMS-подтверждения не привязываем к чужому профилю и его бонусам
+    if any(_digits(r["phone"]) == digits for r in con.execute("SELECT phone FROM customers")):
+        raise HTTPException(409, "Этот номер уже зарегистрирован. Подойдите к бариста")
+    if isinstance(S.engine, SimulatedEngine):
+        vec = S.engine.new_person()   # демо без распознавания: фото не читается
+    else:
+        if image is None:
+            raise HTTPException(400, "Сделайте селфи")
+        data = await image.read(MAX_PHOTO + 1)
+        if len(data) > MAX_PHOTO:
+            raise HTTPException(413, "Фото слишком большое")
+        vec = S.engine.embed(data)
+        if vec is None:
+            raise HTTPException(422, "Лицо не найдено: снимите селфи при хорошем свете, телефон на вытянутой руке")
+        if S.index.search(vec)[0] is not None:
+            raise HTTPException(409, "Это лицо уже зарегистрировано: просто подойдите к планшету")
+    _create_customer(con, name, "+" + digits, diet.split(","), vec)
+    return {"name": name, "bonus": WELCOME_BONUS, "recognition": not isinstance(S.engine, SimulatedEngine)}
+
+
+def _join_url(request: Request) -> str:
+    if PUBLIC_URL:
+        return PUBLIC_URL + "/join"
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    return f"{proto}://{request.headers.get('host', request.url.netloc)}/join"
+
+
+def _qr_png(text: str) -> bytes | None:
+    try:
+        import cv2
+        code = cv2.QRCodeEncoder.create().encode(text)
+    except (ImportError, AttributeError):
+        return None
+    img = np.pad(np.kron(code, np.ones((8, 8), dtype=np.uint8)), 32, constant_values=255)
+    return cv2.imencode(".png", img)[1].tobytes()
+
+
+@app.get("/api/join-link")
+def join_link(request: Request):
+    """Куда гостю идти с телефона. QR показываем, только если адрес открывается не с этого же компьютера."""
+    url = _join_url(request)
+    local = re.match(r"https?://(localhost|127\.|\[::1\])", url) is not None
+    return {"url": url, "qr": not local and _qr_png(url) is not None}
+
+
+@app.get("/api/join-qr.png")
+def join_qr(request: Request):
+    png = _qr_png(_join_url(request))
+    if png is None:
+        raise HTTPException(404, "QR недоступен: не установлен OpenCV")
+    return Response(png, media_type="image/png")
 
 
 class DietBody(BaseModel):
@@ -359,6 +469,18 @@ def checkout(body: Checkout):
             chk = dietmod.check(prods[it.product_id], diet)
             if chk["status"] == "blocked":
                 raise HTTPException(409, f"«{prods[it.product_id]['name']}» не подходит гостю: {', '.join(chk['conflicts'])}")
+    wanted: dict[int, int] = defaultdict(int)
+    for it in body.items:
+        if it.product_id not in prods or it.qty < 1:
+            raise HTTPException(400, "Неизвестная позиция или количество")
+        wanted[it.product_id] += it.qty
+    for pid, qty in wanted.items():
+        if prods[pid]["category"] == "food" and prods[pid]["stock"] < qty:
+            raise HTTPException(409, f"«{prods[pid]['name']}»: осталось {prods[pid]['stock']} шт.")
+    need = inventory.requirements(list(wanted.items()), _plant_milk(prods, _diet(con, body.customer_id), wanted))
+    lack = inventory.missing(inventory.levels(con), need)
+    if lack:
+        raise HTTPException(409, f"Не хватает на складе: {', '.join(lack)}")
     if body.apply_promos:
         ctx = ctxmod.make_context(body.date, body.hour)
         gross = sum(ctxmod.price_info(prods[i.product_id], ctx)["price"] * i.qty for i in body.items)
@@ -376,6 +498,7 @@ def checkout(body: Checkout):
     for it in body.items:
         con.execute("INSERT INTO order_items VALUES (?,?,?)", (cur.lastrowid, it.product_id, it.qty))
         con.execute("UPDATE products SET stock = MAX(stock-?,0) WHERE id=? AND category='food'", (it.qty, it.product_id))
+    inventory.consume(con, need)
     bought = {i.product_id for i in body.items}
     for s in body.shown:
         con.execute("INSERT INTO rec_log (ts,customer_id,product_id,probability,accepted) VALUES (?,?,?,?,?)",
@@ -447,6 +570,58 @@ def set_status(oid: int, body: StatusBody):
     return {"id": oid, "status": body.status}
 
 
+# ---------- склад ----------
+class StockChange(BaseModel):
+    delta: float | None = Field(None, allow_inf_nan=False)   # приход (+) или списание (-)
+    qty: float | None = Field(None, ge=0, allow_inf_nan=False)   # фактический остаток после пересчёта
+
+
+def _new_qty(old: float, change: StockChange) -> float:
+    if (change.delta is None) == (change.qty is None):
+        raise HTTPException(400, "Укажите либо delta, либо qty")
+    return change.qty if change.qty is not None else max(old + change.delta, 0)
+
+
+@app.get("/api/stock")
+def stock():
+    """Остатки для кофейни: ингредиенты по разделам, выпечка и что сейчас нельзя приготовить."""
+    con = connect()
+    prods, have = _products(con), inventory.levels(con)
+    pastry = [{"id": p["id"], "name": p["name"], "qty": p["stock"], "hours_left": p["hours_left"],
+               "status": "out" if p["stock"] <= 0 else "low" if p["stock"] <= 2 else "ok"}
+              for p in prods.values() if p["category"] == "food"]
+    unavailable = [p["name"] for p in prods.values()
+                   if p["category"] != "food" and _out_of_stock(have, prods, [], p["id"])]
+    return {"groups": inventory.overview(con), "pastry": pastry, "unavailable": unavailable}
+
+
+@app.post("/api/stock/pastry/{pid}")
+def change_pastry(pid: int, body: StockChange):
+    con = connect()
+    row = con.execute("SELECT stock, hours_left FROM products WHERE id=? AND category='food'", (pid,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Такой выпечки нет")
+    new = int(_new_qty(row["stock"], body))
+    shelf = {f[0]: f[3] for f in menumod.FOOD}.get(pid)
+    # если витрина была пуста, это свежий привоз: срок годности считаем заново
+    hours = shelf if row["stock"] <= 0 and new > 0 and shelf else row["hours_left"]
+    con.execute("UPDATE products SET stock=?, hours_left=? WHERE id=?", (new, hours, pid))
+    con.commit()
+    return {"id": pid, "qty": new}
+
+
+@app.post("/api/stock/{key}")
+def change_stock(key: str, body: StockChange):
+    con = connect()
+    row = con.execute("SELECT qty FROM ingredients WHERE key=?", (key,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Такой позиции на складе нет")
+    new = round(_new_qty(row["qty"], body), 4)
+    con.execute("UPDATE ingredients SET qty=? WHERE key=?", (new, key))
+    con.commit()
+    return {"key": key, "qty": new}
+
+
 @app.get("/api/dashboard")
 def dashboard(days: int = 7):
     """Сводка для управляющего за последние `days` дней (1 = сегодня)."""
@@ -476,10 +651,16 @@ if FRONTEND.exists():
         """Экран для персонала: карточка гостя и подсказки."""
         return FileResponse(FRONTEND / "index.html")
 
+    @app.get("/staff")
     @app.get("/queue")
     def queue_page():
-        """Экран очереди заказов для бариста."""
+        """Экран кофейни: очередь заказов и наличие на складе."""
         return FileResponse(FRONTEND / "queue.html")
+
+    @app.get("/join")
+    def join_page():
+        """Регистрация гостя с телефона."""
+        return FileResponse(FRONTEND / "join.html")
 
     @app.get("/dashboard")
     def dashboard_page():

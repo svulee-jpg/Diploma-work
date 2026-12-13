@@ -39,6 +39,10 @@
   .steps li { background:#fff; border:1px solid var(--line); border-radius:var(--r-lg); padding:14px 16px; text-align:left; display:flex; gap:12px; align-items:center; font-weight:600; line-height:1.25; }
   .steps b { flex:none; width:34px; height:34px; border-radius:50%; background:var(--red-soft); color:var(--red); display:grid; place-items:center; }
   .priv { margin:6px 0 0; font-size:13px; color:var(--mute); }
+  .join { display:flex; align-items:center; gap:14px; background:#fff; border:1px solid var(--line); border-radius:var(--r-lg); padding:10px 18px; text-align:left; font-weight:600; max-width:560px; }
+  .join img { width:112px; height:112px; flex:none; image-rendering:pixelated; }
+  .join small { display:block; color:var(--mute); font-weight:400; font-size:14px; overflow-wrap:anywhere; }
+  .join a { color:var(--red); }
 
   /* ---------- 2. меню в стиле планшета Drinkit ---------- */
   #main { display:flex; flex-direction:column; }
@@ -85,6 +89,7 @@
   .step b { min-width:28px; text-align:center; font-variant-numeric:tabular-nums; }
   .badge { position:absolute; top:10px; left:10px; background:var(--yellow); color:#000; font-weight:800; font-size:12px; border-radius:999px; padding:3px 10px; z-index:1; }
   .tile.blocked { cursor:not-allowed; background:#FAFAFB; box-shadow:none; }
+  .tile.blocked .add { visibility:hidden; }
   .tile.blocked .art { filter:grayscale(1); opacity:.45; } .tile.blocked .nm, .tile.blocked .pr { opacity:.5; }
   /* «для вас сегодня»: карточки ИИ-подборки горизонтальные */
   .tile.sug { flex-direction:row; align-items:center; gap:14px; padding:12px; }
@@ -182,12 +187,13 @@
     <div class="lens pulse"><video id="cam" autoplay playsinline muted class="hidden"></video>
       <div class="ph" id="ph"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 16V8a2 2 0 0 1 2-2h8M32 6h8a2 2 0 0 1 2 2v8M42 32v8a2 2 0 0 1-2 2h-8M16 42H8a2 2 0 0 1-2-2v-8"/><path d="M17 20v3M31 20v3M24 21v6h-2.5"/><path d="M17.500 33q6.500 5 13 0"/></svg></div></div>
     <h1>Заказывайте <em>по лицу</em></h1>
-    <p class="lead">Без номера телефона и приложения: посмотрите в камеру, и мы узнаем вас и предложим ваш обычный заказ</p>
+    <p class="lead">Зарегистрируйтесь один раз с телефона, а потом просто посмотрите в камеру: мы узнаем вас и предложим ваш обычный заказ</p>
     <p class="err" id="camMsg"></p>
     <div class="btnrow">
       <button class="big" id="camBtn">Включить камеру</button>
       <button class="big ghost" id="asGuest">Заказать без распознавания</button>
     </div>
+    <div class="join hidden" id="join"></div>
     <ol class="steps">
       <li><b>1</b>Посмотрите в камеру</li>
       <li><b>2</b>Мы узнаём вас и достаём ваши любимые напитки</li>
@@ -326,13 +332,14 @@ function touch() { clearTimeout(st.idleTimer); if (st.screen === "main") st.idle
 document.addEventListener("click", touch);
 
 function reset() {
-  closeModal(); closeSheet(); st.customer = null; st.cart = {}; st.shown = {}; st.recs = []; st.recFor = null; show("idle");
+  clearTimeout(offerTimer); closeModal(); closeSheet(); st.customer = null; st.cart = {}; st.shown = {}; st.recs = []; st.recFor = null; show("idle");
   st.cool = true; setTimeout(() => st.cool = false, 4000);
 }
 $("notme").onclick = reset;   // «это не я»: ошиблись с распознаванием, вернуться к камере
 
 /* ---------- старт сессии ---------- */
 async function startSession(customer) {
+  clearTimeout(offerTimer);
   st.customer = customer; st.cart = {}; st.shown = {}; st.recs = []; st.recFor = null;
   closeModal(); closeSheet(); show("main"); await refresh(); $("scroller").scrollTop = 0; touch();
 }
@@ -364,10 +371,11 @@ const WHY_ICON = [[/как обычно/i, "↻"], [/часто берёте/i, 
 const whyIcon = t => (WHY_ICON.find(([re]) => re.test(t)) || [0, "◷"])[1];
 
 function tileHtml(p, i, o = {}) {
-  const dt = p.diet || {status:"ok"}, blocked = dt.status === "blocked", a = art(p);
+  const dt = p.diet || {status:"ok"}, blocked = dt.status === "blocked" || p.out, a = art(p);
   const m = /^(.*?)\s+(0,\d\sл)$/.exec(p.name), nm = m ? m[1] : p.name, vol = m ? m[2] : (p.vol || "");
   const kind = p.category === "drink" ? (COLD.has(p.group) ? "холодный" : "горячий") : "";
-  const meta = blocked ? `<span class="warn">Не подходит: ${dt.conflicts.map(esc).join(", ")}</span>`
+  const meta = dt.status !== "blocked" && p.out ? `<span class="warn">Нет в наличии</span>`
+             : blocked ? `<span class="warn">Не подходит: ${dt.conflicts.map(esc).join(", ")}</span>`
              : dt.status === "swap" ? `<span class="swap">${esc(dt.note)}</span>` : [vol, kind].filter(Boolean).join(" · ");
   const badge = o.badge ?? p.badge;
   return `<div class="tile rise ${o.cls || ""} ${o.usual ? "usual" : ""} ${blocked ? "blocked" : ""}" style="--i:${Math.min(i, 14)};--tint:${a.tint}" onclick="add(${p.id})">
@@ -407,7 +415,7 @@ function spy() {   // подсветка вкладки раздела, кото
 $("scroller").addEventListener("scroll", () => requestAnimationFrame(spy), {passive:true});
 
 /* ---------- корзина ---------- */
-function add(id) { const p = prod(id); if (!p || p.diet?.status === "blocked") return; st.cart[id] = (st.cart[id] || 0) + 1; renderCart(); }
+function add(id) { const p = prod(id); if (!p || p.out || p.diet?.status === "blocked") return; st.cart[id] = (st.cart[id] || 0) + 1; renderCart(); }
 function chg(id, d) { st.cart[id] = (st.cart[id] || 0) + d; if (st.cart[id] <= 0) delete st.cart[id]; renderCart(); }
 function sum() { return Object.entries(st.cart).reduce((s, [id, q]) => s + (prod(+id)?.price || 0) * q, 0); }
 function bump(el) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
@@ -447,7 +455,7 @@ async function loadTogether() {
   renderTogether();
 }
 function renderTogether() {
-  const list = st.recs.filter(r => !st.cart[r.product_id]);
+  const list = st.recs.filter(r => !st.cart[r.product_id] && !prod(r.product_id)?.out);
   list.forEach(r => { if (!(r.product_id in st.shown)) st.shown[r.product_id] = r.probability; });   // показали: учитываем в метрике принятия
   $("together").classList.toggle("hidden", !list.length);
   $("car").innerHTML = list.map(r => { const p = prod(r.product_id), a = art(p);
@@ -479,19 +487,24 @@ async function doPay(method) {
       <p style="font-size:18px;color:var(--ink)">${st.customer ? esc(st.customer.name) + ", с" : "С"}ледите за номером на табло. Сумма: ${money(r.to_pay)}${r.customer ? `<br>Начислено бонусов: ${r.earned} · баланс ${r.customer.bonus}` : ""}</p>
       <div class="btns"><button class="big" id="fin">Готово</button></div>`);
     $("fin").onclick = reset; setTimeout(() => { if (st.screen === "main") reset(); }, 10000);
-  } catch (e) { modal(`<h2>Ошибка оплаты</h2><p>${esc(e.message)}</p><div class="btns"><button class="big" onclick="closeModal()">Закрыть</button></div>`); }
+  } catch (e) { refresh(); modal(`<h2>Ошибка оплаты</h2><p>${esc(e.message)}</p><div class="btns"><button class="big" onclick="closeModal()">Закрыть</button></div>`); }
 }
 
 /* ---------- гость и регистрация ---------- */
+let offerTimer = null;
+const offerTimeout = ms => { clearTimeout(offerTimer); offerTimer = setTimeout(() => { if (st.screen === "idle") reset(); }, ms); };
 function offerCard(scanId) {
   st.cool = true;
+  offerTimeout(25000);
   modal(`<h2>Здравствуйте!</h2><p style="font-size:20px;color:var(--ink)">Мы вас ещё не знаем. Оформить бонусную карту по лицу за 5 секунд и сразу получить <b>200 бонусов</b>?</p>
     <p style="font-size:15px">В следующий раз телефон не понадобится: вы войдёте по лицу.</p>
+    ${st.join?.qr ? `<p style="font-size:15px;margin:0">Удобнее с телефона? Наведите камеру на код.</p><img src="/api/join-qr.png" alt="QR-код регистрации" style="width:140px;image-rendering:pixelated">` : ""}
     <div class="btns"><button class="big" id="yes">Оформить карту</button><button class="big ghost" id="no">Продолжить без карты</button></div>`);
   $("no").onclick = () => startSession(null);
   $("yes").onclick = () => registerForm(scanId);
 }
 function registerForm(scanId) {
+  offerTimeout(120000);
   modal(`<h2>Бонусная карта по лицу</h2>
     <input type="text" id="rn" placeholder="Ваше имя"><input type="text" id="rp" placeholder="Телефон, +7 7XX XXX XX XX">
     <p style="margin:10px 0 0;font-size:15px">Есть аллергия или ограничения? (необязательно)</p>
@@ -556,7 +569,12 @@ async function init() {
   if (s.demo) $("priv").textContent = "ДЕМО-ВЕРСИЯ: все данные вымышленные. Не вводите реальные имена, телефоны и фото.";
   camUi();
   if (s.engine === "insightface") await camStart();   // в режиме симуляции камера включается кнопкой (только превью)
-  if (s.engine === "simulated" || new URLSearchParams(location.search).has("demo")) {
+  st.join = await api("/api/join-link");
+  $("join").innerHTML = st.join.qr
+    ? `<img src="/api/join-qr.png" alt="QR-код регистрации"><div>Ещё нет регистрации?<small>Наведите камеру телефона на код, это минута</small></div>`
+    : `<div>Ещё нет регистрации?<small>Откройте на телефоне: <a href="/join" target="_blank">${esc(st.join.url)}</a></small></div>`;
+  $("join").classList.remove("hidden");
+  if (!s.staff_protected && (s.engine === "simulated" || new URLSearchParams(location.search).has("demo"))) {
     $("demo").classList.remove("hidden");
     $("dGuest").innerHTML = (await api("/api/customers")).map(c => `<option value="${c.id}">${esc(c.name)} (#${c.id})</option>`).join("");
   }

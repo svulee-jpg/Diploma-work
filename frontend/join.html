@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#EA3322">
+<title>Espresso Day · регистрация по лицу</title>
+<link rel="stylesheet" href="/static/espressoday.css?v=2">
+<style>
+  body { font-size:16px; line-height:1.45; }
+  .ed-header { justify-content:center; }
+  main { max-width:460px; margin:0 auto; padding:20px 18px 40px; }
+  h1 { margin:0 0 6px; font-size:27px; font-weight:800; text-transform:uppercase; line-height:1.1; text-wrap:balance; }
+  h1 em { font-style:normal; color:var(--red); }
+  .lead { margin:0 0 18px; color:var(--mute); }
+  .demo { background:var(--warn-soft); color:var(--warn); border-radius:var(--r-md); padding:10px 14px; font-size:14px; font-weight:600; margin-bottom:14px; }
+  .field { display:block; margin-bottom:12px; font-weight:600; }
+  .field input { display:block; margin-top:5px; width:100%; font:inherit; font-size:17px; font-weight:400; padding:13px 14px; border:1px solid var(--line); border-radius:var(--r-md); }
+  .shot { display:flex; align-items:center; gap:14px; background:#fff; border:2px dashed var(--line); border-radius:var(--r-lg); padding:14px; cursor:pointer; margin:6px 0 14px; }
+  .shot img, .shot .ph { width:76px; height:76px; border-radius:50%; object-fit:cover; flex:none; background:var(--red-soft); }
+  .shot .ph { display:grid; place-items:center; font-size:32px; }
+  .shot b { display:block; } .shot small { color:var(--mute); }
+  .shot input { position:absolute; opacity:0; width:1px; height:1px; }
+  .shot:focus-within { border-color:var(--red); }
+  .diets { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 16px; }
+  .diets label { background:#fff; border:1px solid var(--line); border-radius:999px; padding:7px 13px; font-size:15px; }
+  .diets input { margin-right:6px; accent-color:var(--red); }
+  .consent { display:flex; gap:10px; font-size:14px; margin-bottom:14px; }
+  .consent input { width:22px; height:22px; flex:none; accent-color:var(--red); }
+  button { width:100%; font-size:18px; height:56px; border-radius:16px; }
+  #err { color:var(--bad); font-weight:600; margin:0 0 10px; min-height:1.2em; }
+  #done { text-align:center; padding-top:30px; }
+  .tick { width:92px; height:92px; border-radius:50%; background:var(--ok-soft); color:var(--ok); display:grid; place-items:center; font-size:46px; margin:0 auto 16px; }
+</style>
+</head>
+<body>
+<header class="ed-header"><span class="logo" role="img" aria-label="Espresso Day"><span>ESPRESS</span><svg viewBox="0 0 30 48" aria-hidden="true"><circle cx="15" cy="9" r="6"/><path d="M4 23h22v4a11 11 0 0 1-22 0z"/></svg><span>DAY</span></span></header>
+<main>
+  <form id="form" novalidate>
+    <h1>Заказывайте <em>по лицу</em></h1>
+    <p class="lead">Зарегистрируйтесь один раз. Потом просто подойдите к планшету в кофейне: он вас узнает.</p>
+    <div class="demo hidden" id="demo">Демо-версия: лицо не распознаётся, фото не нужно. Не вводите настоящие имя и телефон.</div>
+    <label class="field">Имя<input id="name" autocomplete="given-name" maxlength="40"></label>
+    <label class="field">Телефон<input id="phone" type="tel" autocomplete="tel" placeholder="+7 7XX XXX XX XX"></label>
+    <label class="shot" id="shot">
+      <input type="file" id="photo" accept="image/*" capture="user">
+      <img id="preview" class="hidden" alt="Ваше селфи">
+      <span class="ph" id="ph" aria-hidden="true">🤳</span>
+      <span><b id="shotTitle">Сделать селфи</b><small>Лицо прямо, хороший свет, без очков от солнца</small></span>
+    </label>
+    <div>Аллергия или ограничения? <span class="muted">Необязательно</span></div>
+    <div class="diets" id="diets"></div>
+    <label class="consent"><input type="checkbox" id="consent">
+      <span>Даю согласие на распознавание моего лица в кофейне и обработку биометрических данных. Хранится только числовой вектор лица, фотография не сохраняется. Согласие можно отозвать у бариста, вектор будет удалён.</span></label>
+    <p id="err" role="alert"></p>
+    <button id="send">Зарегистрироваться</button>
+  </form>
+  <section id="done" class="hidden">
+    <div class="tick">✓</div>
+    <h1 id="doneTitle">Готово!</h1>
+    <p class="lead" id="doneText"></p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const DIET = {milk:"молоко и лактоза", gluten:"глютен", nuts:"орехи", eggs:"яйца", vegan:"веганское питание"};
+$("diets").innerHTML = Object.entries(DIET).map(([k, v]) => `<label><input type="checkbox" value="${k}">${v}</label>`).join("");
+let demoMode = false, selfie = null;
+
+fetch("/api/state").then(r => r.json()).then(s => {
+  demoMode = s.engine === "simulated";
+  $("demo").classList.toggle("hidden", !demoMode);
+  $("shot").classList.toggle("hidden", demoMode);
+});
+
+// уменьшаем снимок на телефоне: быстрее отправка, а поворот из EXIF браузер учитывает сам
+$("photo").onchange = async () => {
+  const file = $("photo").files[0]; if (!file) return;
+  $("err").textContent = ""; selfie = null;
+  const img = new Image(); img.src = URL.createObjectURL(file);
+  try { await img.decode(); } catch (e) { $("err").textContent = "Не получилось открыть фото, попробуйте ещё раз"; return; }
+  const k = Math.min(1, 1000 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  selfie = await new Promise(res => c.toBlob(res, "image/jpeg", 0.9));
+  URL.revokeObjectURL(img.src);
+  $("preview").src = URL.createObjectURL(selfie);
+  $("preview").classList.remove("hidden"); $("ph").classList.add("hidden");
+  $("shotTitle").textContent = "Переснять";
+};
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const fail = t => { $("err").textContent = t; };
+  if (!$("name").value.trim()) return fail("Введите имя");
+  if (!demoMode && !selfie) return fail("Сделайте селфи");
+  if (!$("consent").checked) return fail("Отметьте согласие, без него распознавание не включается");
+  const fd = new FormData();
+  fd.append("name", $("name").value); fd.append("phone", $("phone").value); fd.append("consent", "true");
+  fd.append("diet", [...document.querySelectorAll("#diets input:checked")].map(x => x.value).join(","));
+  if (!demoMode) fd.append("image", selfie, "selfie.jpg");
+  $("send").disabled = true; $("send").textContent = "Отправляем…"; fail("");
+  try {
+    const r = await fetch("/api/join", {method:"POST", body:fd});
+    const j = await r.json();
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "Проверьте введённые данные");
+    $("form").classList.add("hidden"); $("done").classList.remove("hidden");
+    $("doneTitle").textContent = `${j.name}, готово!`;
+    $("doneText").textContent = (j.recognition ? "Подойдите к планшету в кофейне и посмотрите в камеру." : "Это демо: вы добавлены в список гостей на планшете.")
+      + ` Вам начислено ${j.bonus} бонусов.`;
+  } catch (err) { fail(err.message || "Нет связи с кофейней"); }
+  finally { $("send").disabled = false; $("send").textContent = "Зарегистрироваться"; }
+};
+</script>
+</body>
+</html>

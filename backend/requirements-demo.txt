@@ -1,4 +1,4 @@
-# Лёгкая демо-версия для публикации (без InsightFace/OpenCV): симуляция распознавания лиц
+# Лёгкая демо-версия для публикации (без InsightFace): симуляция распознавания лиц
 fastapi
 uvicorn[standard]
 pandas
@@ -6,3 +6,4 @@ numpy
 scikit-learn
 faiss-cpu
 python-multipart
+opencv-python-headless   # только для QR-кода регистрации

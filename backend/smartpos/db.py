@@ -63,6 +63,11 @@ CREATE TABLE IF NOT EXISTS scan_log (        -- результаты распо�
     matched INTEGER NOT NULL,
     score   REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ingredients (     -- склад: молоко, зерно, порошки, сиропы, расходники (см. inventory.py)
+    key    TEXT PRIMARY KEY,
+    qty    REAL NOT NULL,
+    low_at REAL NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id, ts);
 """
 
